@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=63,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=64,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -34,6 +34,7 @@ function render(){
   return;
  }
  if(current==='towerView'){
+  renderRoutes();
   $('towerLine').textContent=line().name;$('towerTitle').textContent=tower+'호 철탑';
   const state=towerSceneState();mainScene.update(state);$('sceneSummary').textContent=summary(state);
   const photoCount=scopedRecords().filter(record=>record.lineId===lineId&&record.tower===tower).reduce((total,record)=>total+record.photos.length,0);$('openPhotoFinder').textContent='사진 찾기'+(photoCount?' · '+photoCount+'장':'');
