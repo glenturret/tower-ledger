@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=69,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=70,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -17,13 +17,41 @@ function ask(title,message,acceptLabel='확인'){return new Promise(resolve=>{co
 async function confirmSave(summary){return await ask('1차 확인','저장할 내용을 확인해주세요.\n'+summary,'계속')&&await ask('2차 확인','이 내용으로 최종 저장할까요?\n'+summary,'최종 저장');}
 function show(view){current=view;['linesView','listView','towerView','settingsView'].forEach(id=>$(id).hidden=id!==view);render();window.scrollTo(0,0);}
 function summary(s){return layoutLabel()+' · 피뢰기 '+(s.arresterRegistered?M.arresterLabel(s):'미등록')+' · 철탑 번호찰 '+(s.towerNumberPlate||'미확인')+' · '+(s.towerType||s.towerHeight?'철탑 '+(s.towerType||'형태 미등록')+' · '+(s.towerHeight?s.towerHeight+' m':'높이 미등록')+' · ':'')+'항공구 '+M.ballLabel(s)+ ' · 항공장애등 '+(s.lightIntensity||'미등록')+' · 애자련 '+(s.insulatorType||'미등록')+' '+(s.stringCount?s.stringCount+'련':'련수 미등록')+' · 가공지선 '+M.groundLabel(s.groundWires)+' · 지형 '+(s.terrain||'미등록');}
+function renderVines(){
+  const latestLand=new Map();
+  for(const r of records){
+    if(r.part!=='부지')continue;
+    const key=r.lineId+':'+r.tower,previous=latestLand.get(key);
+    if(!previous||Date.parse(r.createdAt)>Date.parse(previous.createdAt))latestLand.set(key,r);
+  }
+  const matches=[...latestLand.values()].filter(r=>r.status!=='초기화'&&r.land.includes('칡넝쿨'));
+  const list=$('vineList');
+  list.replaceChildren();
+  $('vineTitle').textContent='칡넝쿨 모아보기 · '+matches.length+'기';
+  if(!matches.length)list.textContent='부지에 칡넝쿨을 체크한 철탑이 없습니다.';
+  for(const item of M.LINES){
+    const towers=matches.filter(r=>r.lineId===item.id).sort((a,b)=>a.tower-b.tower);
+    if(!towers.length)continue;
+    const heading=document.createElement('h3');
+    heading.textContent=item.name+' · '+towers.length+'기';
+    const grid=document.createElement('div');
+    grid.className='towergrid';
+    for(const r of towers){
+      const button=document.createElement('button');
+      button.textContent=r.tower+'호';
+      button.onclick=()=>{lineId=item.id;circuit=1;$('search').value='';openTower(r.tower);};
+      grid.append(button);
+    }
+    list.append(heading,grid);
+  }
+}
 function render(){
  const recordedByLine=new Map(M.LINES.map(item=>[item.id,new Set()]));
  for(const record of records)recordedByLine.get(record.lineId)?.add(record.tower);
  if(current==='linesView'){
   const fragment=document.createDocumentFragment();
   for(const item of M.LINES){const b=document.createElement('button');b.className='linecard';const title=document.createElement('strong');title.textContent=item.name;const detail=document.createElement('span');detail.textContent=(item.start?item.start+'~'+item.end+'호 · ':'')+item.count+'기 · 등록 '+recordedByLine.get(item.id).size+'기';const arrow=document.createElement('span');arrow.textContent='›';b.append(title,detail,arrow);b.onclick=()=>{lineId=item.id;tower=item.start??1;circuit=1;$('search').value='';show('listView');};fragment.append(b);}
-  $('lineCards').replaceChildren(fragment);
+  $('lineCards').replaceChildren(fragment);renderVines();
   return;
  }
  if(current==='listView'){
@@ -43,7 +71,7 @@ function render(){
   renderNumberPlatePhotos();
  }
 }
-function preview(){const s=towerSceneState(),v=$('choiceInput').value;if(part==='항공구'){Object.assign(s,readBallInput());updateBallTotal();}if(part==='항공등'){s.lightIntensity=M.lampIntensity(readLamps());s.lampUnits=readLamps();}if(part==='애자련'){s.insulatorType=selected('insulatorType');s.stringCount=Number(selected('stringCount'))||undefined;s.arresterRegistered=true;s.arresterCircuits=arresterSelection();s.arresterSides=selectedArresterSides();}if(part==='가공지선'){groundVisibility();const g=readGround();s.groundWires=M.validGround(g)?g:undefined;}if(part==='지형')s.terrain=readPartChecklist().join(' · ');if(part==='철탑 번호찰')s.towerNumberPlate=v;if(part==='철탑 기본정보'){updatePairedLineFields();Object.assign(s,readTower());}editScene.update(s);$('editSummary').textContent=summary(s);}
+function preview(){const s=towerSceneState(),v=$('choiceInput').value;if(part==='항공구'){Object.assign(s,readBallInput());updateBallTotal();}if(part==='항공등'){s.lightIntensity=M.lampIntensity(readLamps());s.lampUnits=readLamps();}if(part==='애자련'){s.insulatorType=selected('insulatorType');s.stringCount=Number(selected('stringCount'))||undefined;s.arresterRegistered=true;s.arresterCircuits=arresterSelection();s.arresterSides=selectedArresterSides();s.arresterCounts=arresterCounts();}if(part==='가공지선'){groundVisibility();const g=readGround();s.groundWires=M.validGround(g)?g:undefined;}if(part==='지형')s.terrain=readPartChecklist().join(' · ');if(part==='철탑 번호찰')s.towerNumberPlate=v;if(part==='철탑 기본정보'){updatePairedLineFields();Object.assign(s,readTower());}editScene.update(s);$('editSummary').textContent=summary(s);}
 function fillPartChecklist(name,record){
   const positions=$('fallPositions');
   positions.hidden=name!=='추락방지장치';
@@ -114,6 +142,7 @@ function restoreRequiredFields(){
   for(const id of ['ballCount1','ballCount2'])$(id).required=!$(id).disabled;
 }
 function clearEditorFields(){
+  for(const {id} of M.ARRESTER_SIDES){$(id).dataset.legacy='';$(id).placeholder='미확인';}
   for(const el of $('recordForm').querySelectorAll('input,select,textarea')){
     if(el.type==='checkbox'||el.type==='radio')el.checked=false;
     else if(el.id!=='groundSingle')el.value='';
@@ -301,23 +330,34 @@ async function attachTowerOverview(event){
 $('overviewCamera').onchange=attachTowerOverview;
 $('overviewGallery').onchange=attachTowerOverview;
 
+function arresterCounts(){
+  const counts={};
+  for(const {id} of M.ARRESTER_SIDES)if($(id).value!=='')counts[id]=Number($(id).value);
+  return counts;
+}
 function selectedArresterSides(){
-  return M.ARRESTER_SIDES.filter(({id})=>$(id).checked).map(({id})=>id);
+  return M.ARRESTER_SIDES.filter(({id})=>Number($(id).value)>0||$(id).dataset.legacy==="yes").map(({id})=>id);
 }
 function arresterSelection(){
-  return [1,2].filter(n=>$('arrester'+n).checked||M.ARRESTER_SIDES.some(s=>s.circuit==='#'+n&&$(s.id).checked)).map(n=>'#'+n);
+  return [1,2].filter(n=>$('arrester'+n).checked||M.ARRESTER_SIDES.some(s=>s.circuit==='#'+n&&selectedArresterSides().includes(s.id))).map(n=>'#'+n);
 }
 function arresterChanged(){
   const record=latest('피뢰기');
   return part==='애자련'&&(arresterSelection().join()!==M.arresterLocations(record).join()||
-    selectedArresterSides().join()!==(record?.arresterSides||[]).join());
+    selectedArresterSides().join()!==(record?.arresterSides||[]).join()||M.ARRESTER_SIDES.some(({id})=>optionalCount(id)!==record?.arresterCounts?.[id]));
 }
 function renderArresterEditor(name){
   $('arresterSection').hidden=name!=='애자련';
   const record=latest('피뢰기');
   const locations=M.arresterLocations(record);
   const sides=record?.arresterSides||[];
-  for(const {id} of M.ARRESTER_SIDES)$(id).checked=sides.includes(id);
+  for(const {id} of M.ARRESTER_SIDES){
+    const input=$(id),count=record?.arresterCounts?.[id];
+    input.value=count??'';
+    input.disabled=name!=='애자련';
+    input.dataset.legacy=sides.includes(id)&&count===undefined?'yes':'';
+    input.placeholder=input.dataset.legacy?'설치 · 수량 미확인':'미확인';
+  }
   for(const n of [1,2]){
     const unknown=$('arrester'+n);
     unknown.checked=locations.includes('#'+n)&&!M.ARRESTER_SIDES.some(s=>s.circuit==='#'+n&&sides.includes(s.id));
@@ -327,7 +367,11 @@ function renderArresterEditor(name){
 }
 $('arresterFields').addEventListener('input',event=>{
   const side=M.ARRESTER_SIDES.find(s=>s.id===event.target.id);
-  if(side&&event.target.checked){
+  if(side){
+    event.target.dataset.legacy='';
+    event.target.placeholder='미확인';
+  }
+  if(side&&Number(event.target.value)>0){
     const unknown=$('arrester'+side.circuit.slice(1));
     unknown.checked=false;
     unknown.parentElement.hidden=true;
@@ -338,7 +382,7 @@ function arresterRecordForSave(info){
   const previous=latest('피뢰기');
   if(previous && previous.status!=='초기화' && !arresterChanged())return;
   return {...previous,id:crypto.randomUUID(),lineId,tower,part:'피뢰기',status:'등록',
-    arresterCircuits:arresterSelection(),arresterSides:selectedArresterSides(),arresterCircuit:undefined,
+    arresterCircuits:arresterSelection(),arresterSides:selectedArresterSides(),arresterCounts:arresterCounts(),arresterCircuit:undefined,
     note:previous?.note||'',photos:previous?.photos||[],land:previous?.land||[],createdAt:info.createdAt};
 }
 
