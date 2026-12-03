@@ -1,5 +1,5 @@
 (function(root){
-const LINES=[{id:'sinnamwon-uiryeong',name:'345KV 신남원-의령',count:136},{id:'sabong-gaeyang',name:'154KV 사봉-개양',count:57},{id:'sacheon-gaeyang',name:'154KV 사천-개양',start:6,end:86,count:81}];
+const LINES=[{id:'sinnamwon-uiryeong',name:'345KV 신남원-의령',count:136},{id:'sabong-gaeyang',name:'154KV 사봉-개양',count:57},{id:'sacheon-gaeyang',name:'154KV 사천-개양',start:6,end:86,count:81},{id:'uiryeong-sincheongyangsu',name:'의령-신청양수',count:130}];
 const LAMP_KEYS=['upperSupply','upperLoad','lowerSupply','lowerLoad'];
 const lampIntensity=(units)=>['고광도','중광도','저광도'].find(v=>LAMP_KEYS.some(k=>units?.[k]===v))||'';
 const validNumbers=g=>['1','2'].includes(g.leftNo)&&['1','2'].includes(g.rightNo)&&g.leftNo!==g.rightNo;
