@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=75,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=76,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -253,7 +253,7 @@ document.querySelector('[data-ground="single"]').onclick=()=>{fillGround({count:
 
 function readLamps(){return Object.fromEntries(M.LAMP_KEYS.map(key=>[key,$(key).value]));}
 
-function towerSceneState(){return {...M.scene(scopedRecords(),lineId,tower),circuitOneSide:circuitLayouts[lineId]};}
+function towerSceneState(){return {...M.scene(scopedRecords(),lineId,tower),towerNumber:tower,circuitOneSide:circuitLayouts[lineId]};}
 function scopedRecords(){return records.filter(r=>M.sharedPart(r.part)||r.circuit===undefined||r.circuit===circuit);}
 function readTower(){return {spacerCount:optionalCount('spacerCount'),towerPaintColor:$('towerPaintColor').value||undefined,towerType:$('towerType').value.trim(),towerHeight:Number($('towerHeight').value)||undefined,towerCircuitCount:Number($('towerCircuitCount').value)||undefined,pairedLines:readPairedLines()};}
 const detailedScene=TowerScene.mount($('largeScene'));

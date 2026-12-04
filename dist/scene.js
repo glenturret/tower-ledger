@@ -10,6 +10,46 @@ function activePosition(s){
   const matches=['upper','lower'].filter(position=>key&&lineKey(s.pairedLines?.[position])===key);
   if(matches.length===1)return matches[0];
 }
+// Oblique span view. The two rails terminate at matching arms on both towers.
+function markerSpan(s,id){
+  if(!s.ballCircuits&&s.ballCount===undefined)return '';
+  const current=s.towerNumber,previous=current>1?(current-1)+'호':'인입측';
+  const end=current?current+'호':'현재 철탑';
+  const header=previous+' → '+end+' 항공구';
+  const tower=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke-linejoin="round">
+    <path d="M-21 115 -7 0 2 -7 19 108 11 115Z" fill="#d6e1df" fill-opacity=".5" stroke="#708b91"/>
+    <path d="M-21 115 -7 0 11 115 M-15 74 5 40 -10 40 6 74 -21 115 M-11 42 -3 18 -7 0 M-21 115 6 74 -15 74 11 115" stroke="#4c6977" stroke-width="2.5"/>
+    <path d="M-7 0 2 -7 19 108 11 115 M0 40 9 35 M4 74 14 67" stroke="#829aa3" stroke-width="2"/>
+    <path d="M-25 25 -6 9 23 3 10 17 -25 25Z M-29 47 -5 32 26 25 10 40 -29 47Z" stroke="#466471" fill="#b9cbd0" stroke-width="2"/>
+    </g>`;
+  let svg=`<svg data-kind="marker-span" viewBox="0 0 640 272" role="img" aria-label="${header} 구간 개념도" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="${id}-span-bg" x2="0" y2="1"><stop stop-color="#e4f1f4"/><stop offset="1" stop-color="#fafaf2"/></linearGradient></defs>
+    <rect width="640" height="272" rx="16" fill="url(#${id}-span-bg)"/>
+    <text x="20" y="32" font-size="23" font-weight="700" fill="#233f49">${header}</text>
+    <path d="M20 201 Q210 174 300 184 T620 166 L620 210 H20Z" fill="#d7e5da"/>
+    ${tower(544,44,.96)}`;
+  const rows=s.ballCircuits||[];
+  const summaries=[];
+  for(let i=0;i<2;i++){
+    // Coordinates correspond to the two tips of the upper crossarm.
+    const [x1,y1,x2,y2]=i===0?[96,67,566.08,46.88]:[48,89,520,68];
+    const mid=(x1+x2)/2,control=(y1+y2)/2+72,row=rows[i]||{};
+    svg+=`<path data-circuit="#${i+1}" d="M${x1} ${y1} Q${mid} ${control} ${x2} ${y2}" fill="none" stroke="${i?'#536e78':'#8299a0'}" stroke-width="2"/>`;
+    const count=row.presence==='no'?0:row.count??(row.presence==='yes'?1:0);
+    const color=row.color==='white'?'#ffffff':row.color==='orange'?'#dc854a':'#a6b6bc';
+    for(let j=0;j<count;j++){
+      const t=(j+1)/(count+1),x=x1+(x2-x1)*t,y=(1-t)*(1-t)*y1+2*(1-t)*t*control+t*t*y2;
+      const radius=Math.min(10,210/(count+1));
+      svg+=`<circle class="marker-ball" data-circuit="#${i+1}" cx="${x}" cy="${y}" r="${radius}" fill="${color}" stroke="#455f68" stroke-width="1.3"/>`;
+      if(radius>=5)svg+=`<ellipse cx="${x-radius*.28}" cy="${y-radius*.35}" rx="${radius*.3}" ry="${radius*.2}" fill="white" opacity=".7"/>`;
+    }
+    svg+=`<text x="${x2-53}" y="${y2+9}" fill="#334f58" font-size="16">#${i+1}</text>`;
+    summaries.push('#'+(i+1)+' '+(row.presence==='no'?'무':row.count!==undefined?row.count+'개':row.presence==='yes'?'유 · 수량 미확인':'미확인'));
+  }
+  const caption=!s.ballCircuits&&Number.isInteger(s.ballCount)?'기존 '+s.ballCount+'개 · 회선별 미지정':summaries.join('　　 ');
+  return svg+tower(73,64,1)+`<g fill="#24414a" font-size="21" text-anchor="middle"><text x="73" y="204">${previous}</text><text x="544" y="184">${end}</text></g>
+    <text x="20" y="251" fill="#24414a" font-size="21">${caption}</text></svg>`;
+}
 function diagram(s,id='tower'){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const installedLamp=intensity=>['고광도','중광도','저광도'].includes(intensity);
@@ -183,39 +223,6 @@ function drawLamp(xx,y,intensity){
   circle(xx,y,high?15:intensity==='중광도'?10:8,high?'#415e75':'#fce4bd');
   circle(xx,y,high?8:5,high?'#ffffff':'#d86e56',high?'signal high-intensity':'signal');
 }
-// The rows show quantity by color. Their positions are schematic.
-function drawMarkerRow(y,count,color){
-  count=Math.min(100,Math.max(0,Math.floor(count)||0));
-  path('M38 '+y+' Q320 '+(y+17)+' 602 '+y,'#a2b4bc',1.5);
-  for(let i=0;i<count;i++){
-    const t=(i+.5)/count;
-    circle(38+564*t,y+34*t*(1-t),count>40?2.5:5,color||(i%2?'#ffffff':'#dc854a'),'marker-ball');
-  }
-}
-if(s.ballCircuits||s.ballCount){
-  for(const [index,y] of [[0,17],[1,41]]){
-    const row=s.ballCircuits?.[index];
-    const color=row?.color==='white'?'#ffffff':row?.color==='orange'?'#dc854a':'#a2b4bc';
-    drawMarkerRow(y,row?.presence==='no'?0:row?.count??0,color);
-    if(row?.presence==='yes'){
-      // A single illustrated marker denotes presence. Only the top rows count units.
-      const left=index===(s.circuitOneSide==='right'?1:0);
-      const tip=left?268:372, edge=left?0:640, markerX=(tip+edge)/2;
-      x+='<g data-kind="installed-marker-ball" data-circuit="#'+(index+1)+'">';
-      path('M'+tip+' 93 Q'+markerX+' 152 '+edge+' 101','#647e8b',2);
-      x+='<g transform="translate('+markerX+' 124.5)">';
-      circle(0,0,14,'#425964');
-      circle(0,0,12.5,color);
-      path('M-12 -2 Q0 4 12 -2','#697f89',1.4);
-      x+='<ellipse cx="-4" cy="-6" rx="4" ry="2.5" fill="white" opacity=".7"/></g>';
-      text(markerX,155,'#'+(index+1)+' 항공구','#263f50',16);
-      x+='</g>';
-      if(row.count===undefined)text(130,y+5,'유 · 수량 미확인','#354e5a',15);
-    }
-    text(20,y+5,'#'+(index+1),'#536c77',14);
-  }
-  if(!s.ballCircuits)text(320,27,'기존 '+s.ballCount+'개 · 회선별 미지정','#536c77',16);
-}
 text(320,558,s.terrain||'지형 미등록','#5b786b',22);
 // A and D are the near feet, B and C the far feet in the forward view.
 const corners=[
@@ -276,7 +283,7 @@ if(arresters.length){
   }
   if(!['left','right'].includes(oneSide))text(320,y+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
 }
-x+='</svg>';return x;
+x+='</svg>';return markerSpan(s,id)+x;
 }
 function mount(el){const id='elevation-'+(++seq);return {update(s){el.innerHTML=diagram(s,id);
   if(s.towerCircuitCount===4){
