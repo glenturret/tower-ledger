@@ -52,4 +52,4 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 .route-panel{background:white;border:1px solid #cadbd3;border-radius:14px;padding:14px;margin:12px 0}
 .route-panel h2,.route-panel p{margin:0 0 8px}.route-panel canvas{width:100%;height:auto;background:#f0f5f2;border-radius:10px;margin-top:8px}.route-panel small{color:#38564a}
 
-#towerNoteHistory article{border-top:1px solid #cadbd3;margin-top:10px;padding-top:8px}#towerNoteHistory p{white-space:pre-wrap;overflow-wrap:anywhere}
+:is(#lineNoteHistory,#towerNoteHistory) article{border-top:1px solid #cadbd3;margin-top:10px;padding-top:8px}:is(#lineNoteHistory,#towerNoteHistory) p{white-space:pre-wrap;overflow-wrap:anywhere}

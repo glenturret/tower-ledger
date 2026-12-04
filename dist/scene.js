@@ -2,7 +2,7 @@
 (function(root){
 let seq=0;
 function lineKey(name){
-  return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase();
+  return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
 }
 function activePosition(s){
   if(s.towerCircuitCount!==4)return;
@@ -17,7 +17,18 @@ let x='<svg viewBox="0 0 640 570" xmlns="http://www.w3.org/2000/svg" role="img" 
 // Soft daylight and galvanized steel retain contrast at phone sizes.
 x=x.replace('#3d5971','#b4cddd').replace('#8096a7','#e8eff1').replace('#486777','#526773').replace('#9eb6bf','#eef4f6').replace('#405e6b','#718894');
 x+='<g fill="#fff" opacity=".18"><ellipse cx="100" cy="105" rx="112" ry="25"/><ellipse cx="521" cy="167" rx="135" ry="19"/></g>';
-const path=(d,c,w=2,fill='none')=>{x+='<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="'+fill+'" stroke-linecap="round" stroke-linejoin="round"/>';};
+const aviation=s.towerPaintColor==='항공도장';
+let paintingSteel=false;
+if(aviation){
+  const stops=[];
+  for(let i=0;i<7;i++){
+    const color=i%2?'#fffaf0':'#df5129';
+    stops.push('<stop offset="'+i/7+'" stop-color="'+color+'"/><stop offset="'+(i+1)/7+'" stop-color="'+color+'"/>');
+  }
+  x+='<defs><linearGradient id="'+id+'-aviation" gradientUnits="userSpaceOnUse" x1="0" y1="93" x2="0" y2="512">'+stops.join('')+'</linearGradient></defs>';
+}
+const paint=color=>aviation&&paintingSteel&&color!=='none'?'url(#'+id+'-aviation)':color;
+const path=(d,c,w=2,fill='none')=>{x+='<path d="'+d+'" stroke="'+paint(c)+'" stroke-width="'+w+'" fill="'+paint(fill)+'" stroke-linecap="round" stroke-linejoin="round"/>';};
 const text=(xx,y,t,c='#536c77',size=20)=>{x+='<text x="'+xx+'" y="'+y+'" text-anchor="middle" fill="'+c+'" font-size="'+size+'" font-family="system-ui,sans-serif">'+esc(t)+'</text>';};
 const circle=(xx,y,r,c,cls='')=>{x+='<circle '+(cls?'class="'+cls+'"':'')+' cx="'+xx+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';};
 const terrain=(s.terrain||'').split(' · ')[0];
@@ -53,6 +64,7 @@ function foundation([xx,yy]){
 for(const side of [-1,1]){
   foundation(rear(levels[0],side));
 }
+paintingSteel=true;
 for(let i=0;i<levels.length-1;i++){
   const lower=levels[i],upper=levels[i+1];
   // Open lattice: both faces and the opposite legs remain visible.
@@ -127,6 +139,7 @@ for(const [i,[y,width]] of armLevels.entries()){
   }
   x+='</g>';
 }
+paintingSteel=false;
 if(fourCircuits){
   if(highlighted){
     const y=highlighted==='upper'?115:262;
@@ -141,6 +154,7 @@ if(fourCircuits){
   }
 }
 text(517,115,s.towerCircuitCount?s.towerCircuitCount+'회선':'2회선 예시','#263f50',19);
+paintingSteel=true;
 path('M280 163 L268 93 L305 145 M360 163 L372 93 L335 145','#7897a4',4);
 for(const side of [-1,1]){
   const tip=side<0?268:372,base=side<0?280:360;
@@ -149,8 +163,11 @@ for(const side of [-1,1]){
     const y=111+n*11,xx=tip+(base-tip)*(y-93)/70;
     path('M'+(xx-5)+' '+y+' l10 7 M'+(xx+5)+' '+y+' l-10 7','#9fb3bd',1.4);
   }
+  paintingSteel=false;
   foundation(front(levels[0],side));
+  paintingSteel=true;
 }
+paintingSteel=false;
 const g=s.groundWires;const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[268,g.left,'좌'],[372,g.right,'우']]):[];
 for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?164:xx>320?476:320,81,pos+' '+type,c,22);}
 if(!g)text(320,62,'가공지선 미등록','#8ca0a8',20);

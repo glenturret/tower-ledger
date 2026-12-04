@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=74,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=75,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -19,44 +19,51 @@ function show(view){current=view;['linesView','listView','towerView','settingsVi
 function summary(s){return layoutLabel()+' · 피뢰기 '+(s.arresterRegistered?M.arresterLabel(s):'미등록')+' · 철탑 번호찰 '+(s.towerNumberPlate||'미확인')+' · '+(s.towerType||s.towerHeight?'철탑 '+(s.towerType||'형태 미등록')+' · '+(s.towerHeight?s.towerHeight+' m':'높이 미등록')+' · ':'')+'항공구 '+M.ballLabel(s)+ ' · 항공장애등 '+(s.lightIntensity||'미등록')+' · 애자련 '+(s.insulatorType||'미등록')+' '+(s.stringCount?s.stringCount+'련':'련수 미등록')+' · 가공지선 '+M.groundLabel(s.groundWires)+' · 지형 '+(s.terrain||'미등록');}
 const noteDrafts=new Map();
 const pendingNotes=new Set();
-const noteKey=()=>lineId+':'+tower;
-$('towerNote').oninput=()=>{
-  const value=$('towerNote').value;
-  if(value)noteDrafts.set(noteKey(),value);
-  else noteDrafts.delete(noteKey());
-  $('saveTowerNote').disabled=!value.trim()||pendingNotes.has(noteKey());
-};
-function renderTowerNotes(){
-  const value=noteDrafts.get(noteKey())||'';
-  if($('towerNote').value!==value)$('towerNote').value=value;
-  $('saveTowerNote').disabled=!value.trim()||pendingNotes.has(noteKey());
-  const notes=records.filter(r=>r.part==='특이사항'&&r.lineId===lineId&&r.tower===tower&&r.note);
-  notes.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
-  const fragment=document.createDocumentFragment();
-  for(const note of notes){
-    const entry=document.createElement('article'),date=document.createElement('time'),body=document.createElement('p');
-    date.dateTime=note.createdAt;
-    date.textContent='작성일 '+stamp(note.createdAt);
-    body.textContent=note.note;
-    entry.append(date,body);
-    fragment.append(entry);
+function noteSection(scope,part){
+  const lineOnly=scope==='line';
+  const noteKey=()=>lineOnly?lineId:lineId+':'+tower;
+  const input=$(scope+'Note'),save=$(lineOnly?'saveLineNote':'saveTowerNote'),history=$(scope+'NoteHistory');
+  input.oninput=()=>{
+    const value=input.value;
+    if(value)noteDrafts.set(noteKey(),value);
+    else noteDrafts.delete(noteKey());
+    save.disabled=!value.trim()||pendingNotes.has(noteKey());
+  };
+  function renderNotes(){
+    const value=noteDrafts.get(noteKey())||'';
+    if(input.value!==value)input.value=value;
+    save.disabled=!value.trim()||pendingNotes.has(noteKey());
+    const notes=records.filter(r=>r.part===part&&r.lineId===lineId&&(lineOnly||r.tower===tower)&&r.note);
+    notes.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+    const fragment=document.createDocumentFragment();
+    for(const note of notes){
+      const entry=document.createElement('article'),date=document.createElement('time'),body=document.createElement('p');
+      date.dateTime=note.createdAt;
+      date.textContent='작성일 '+stamp(note.createdAt);
+      body.textContent=note.note;
+      entry.append(date,body);
+      fragment.append(entry);
+    }
+    history.replaceChildren(fragment);
   }
-  $('towerNoteHistory').replaceChildren(fragment);
+  save.onclick=async()=>{
+    const key=noteKey(),draft=noteDrafts.get(key);
+    if(!draft?.trim()||pendingNotes.has(key))return;
+    const record={id:crypto.randomUUID(),lineId,...(lineOnly?{}:{tower}),part,status:'등록',note:draft.trim(),land:[],photos:[],createdAt:new Date().toISOString()};
+    pendingNotes.add(key);
+    save.disabled=true;
+    try{
+      await transaction('records','readwrite',tx=>tx.objectStore('records').add(record));
+      records.push(record);
+      if(noteDrafts.get(key)===draft)noteDrafts.delete(key);
+      toast('특이사항을 저장했습니다.');
+    }catch{toast('메모를 저장하지 못했습니다. 다시 시도해주세요.');}
+    finally{pendingNotes.delete(key);render();}
+  };
+  return renderNotes;
 }
-$('saveTowerNote').onclick=async()=>{
-  const key=noteKey(),draft=noteDrafts.get(key);
-  if(!draft?.trim()||pendingNotes.has(key))return;
-  const record={id:crypto.randomUUID(),lineId,tower,part:'특이사항',status:'등록',note:draft.trim(),land:[],photos:[],createdAt:new Date().toISOString()};
-  pendingNotes.add(key);
-  $('saveTowerNote').disabled=true;
-  try{
-    await transaction('records','readwrite',tx=>tx.objectStore('records').add(record));
-    records.push(record);
-    if(noteDrafts.get(key)===draft)noteDrafts.delete(key);
-    toast(record.tower+'호 특이사항을 저장했습니다.');
-  }catch{toast('메모를 저장하지 못했습니다. 다시 시도해주세요.');}
-  finally{pendingNotes.delete(key);render();}
-};
+const renderTowerNotes=noteSection('tower','특이사항');
+const renderLineNotes=noteSection('line','선로 특이사항');
 function renderVines(){
   const latestLand=new Map();
   for(const r of records){
@@ -87,7 +94,7 @@ function renderVines(){
 }
 function render(){
  const recordedByLine=new Map(M.LINES.map(item=>[item.id,new Set()]));
- for(const record of records)recordedByLine.get(record.lineId)?.add(record.tower);
+ for(const record of records)if(record.tower!==undefined)recordedByLine.get(record.lineId)?.add(record.tower);
  if(current==='linesView'){
   const fragment=document.createDocumentFragment();
   for(const item of M.LINES){const b=document.createElement('button');b.className='linecard';const title=document.createElement('strong');title.textContent=item.name;const detail=document.createElement('span');detail.textContent=(item.start?item.start+'~'+item.end+'호 · ':'')+item.count+'기 · 등록 '+recordedByLine.get(item.id).size+'기';const arrow=document.createElement('span');arrow.textContent='›';b.append(title,detail,arrow);b.onclick=()=>{lineId=item.id;tower=item.start??1;circuit=1;$('search').value='';show('listView');};fragment.append(b);}
@@ -95,6 +102,7 @@ function render(){
   return;
  }
  if(current==='listView'){
+  renderLineNotes();
   const recorded=recordedByLine.get(lineId),query=$('search').value.trim(),fragment=document.createDocumentFragment();
   $('leftCircuit').value=circuitLayouts[lineId]||'';$('rightCircuit').textContent=oppositeCircuit($('leftCircuit').value);$('circuitLayoutSummary').textContent=layoutLabel();$('lineTitle').textContent=line().name;$('towerCount').textContent=line().count;$('recorded').textContent=recorded.size;
   for(let n=line().start??1;n<=(line().end??line().count);n++){if(query&&!String(n).includes(query))continue;const done=recorded.has(n),b=document.createElement('button');b.className='towercell'+(done?' done':'');const title=document.createElement('span');title.textContent=n+'호';const small=document.createElement('small');small.textContent=done?'● 기록 있음':'○ 기록 없음';b.append(title,small);b.onclick=()=>openTower(n);fragment.append(b);}
