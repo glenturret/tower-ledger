@@ -285,7 +285,13 @@ if(arresters.length){
 }
 x+='</svg>';return markerSpan(s,id)+x;
 }
-function mount(el){const id='elevation-'+(++seq);return {update(s){el.innerHTML=diagram(s,id);
+function mount(el){const id='elevation-'+(++seq);
+  let lastState;
+  return {update(s){
+  const state=JSON.stringify(s);
+  if(state===lastState)return;
+  lastState=state;
+  el.innerHTML=diagram(s,id);
   if(s.towerCircuitCount===4){
     const layout=document.createElement('div');
     layout.className='pairedLineKey';
