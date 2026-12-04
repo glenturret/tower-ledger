@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=78,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=79,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -64,37 +64,29 @@ function noteSection(scope,part){
 }
 const renderTowerNotes=noteSection('tower','특이사항');
 const renderLineNotes=noteSection('line','선로 특이사항');
-function renderVines(selectedLine){
+function renderLineVines(){
   const latestLand=new Map();
   for(const r of records){
-    if(r.part!=='부지'||(selectedLine&&r.lineId!==selectedLine.id))continue;
-    const key=r.lineId+':'+r.tower,previous=latestLand.get(key);
-    if(!previous||Date.parse(r.createdAt)>Date.parse(previous.createdAt))latestLand.set(key,r);
+    if(r.part!=='부지'||r.lineId!==lineId)continue;
+    const previous=latestLand.get(r.tower);
+    if(!previous||Date.parse(r.createdAt)>Date.parse(previous.createdAt))latestLand.set(r.tower,r);
   }
-  const matches=[...latestLand.values()].filter(r=>r.status!=='초기화'&&r.land.includes('칡넝쿨'));
-  const list=$(selectedLine?'lineVineList':'vineList');
-  list.replaceChildren();
-  $(selectedLine?'lineVineTitle':'vineTitle').textContent='칡넝쿨 모아보기 · '+matches.length+'기';
-  if(!matches.length)list.textContent='부지에 칡넝쿨을 체크한 철탑이 없습니다.';
-  for(const item of selectedLine?[selectedLine]:M.LINES){
-    const towers=matches.filter(r=>r.lineId===item.id).sort((a,b)=>a.tower-b.tower);
-    if(!towers.length)continue;
-    const heading=document.createElement('h3');
-    heading.textContent=item.name+' · '+towers.length+'기';
-    const grid=document.createElement('div');
-    grid.className='towergrid';
-    for(const r of towers){
-      const button=document.createElement('button');
-      button.textContent=r.tower+'호';
-      button.onclick=()=>{
-        if(!selectedLine){lineId=item.id;circuit=1;$('search').value='';setTowerFilter('all');}
-        openTower(r.tower);
-      };
-      grid.append(button);
-    }
-    if(!selectedLine)list.append(heading);
-    list.append(grid);
+  const towers=[...latestLand.values()].filter(r=>r.status!=='초기화'&&r.land.includes('칡넝쿨')).sort((a,b)=>a.tower-b.tower);
+  const list=$('lineVineList');
+  $('lineVineTitle').textContent='칡넝쿨 모아보기 · '+towers.length+'기';
+  if(!towers.length){
+    list.textContent='부지에 칡넝쿨을 체크한 철탑이 없습니다.';
+    return;
   }
+  const grid=document.createElement('div');
+  grid.className='towergrid';
+  for(const r of towers){
+    const button=document.createElement('button');
+    button.textContent=r.tower+'호';
+    button.onclick=()=>openTower(r.tower);
+    grid.append(button);
+  }
+  list.replaceChildren(grid);
 }
 function renderSceneSummary(s){
   const fields=[
@@ -141,11 +133,11 @@ function render(){
     progress.max=item.count;progress.value=recordedByLine.get(item.id).size;
     progress.setAttribute('aria-hidden','true');
     b.append(title,detail,progress,arrow);b.onclick=()=>{lineId=item.id;tower=item.start??1;circuit=1;$('search').value='';setTowerFilter('all');show('listView');};fragment.append(b);}
-  $('lineCards').replaceChildren(fragment);renderVines();
+  $('lineCards').replaceChildren(fragment);
   return;
  }
  if(current==='listView'){
-  renderLineNotes();renderVines(line());
+  renderLineNotes();renderLineVines();
   const recorded=new Set(records.filter(r=>r.lineId===lineId&&r.tower!==undefined).map(r=>r.tower)),fragment=document.createDocumentFragment();
   $('leftCircuit').value=circuitLayouts[lineId]||'';$('rightCircuit').textContent=oppositeCircuit($('leftCircuit').value);$('circuitLayoutSummary').textContent=layoutLabel();$('lineTitle').textContent=line().name;$('towerCount').textContent=line().count;$('recorded').textContent=recorded.size;
   for(let n=line().start??1;n<=(line().end??line().count);n++){const done=recorded.has(n),b=document.createElement('button');b.className='towercell'+(done?' done':'');b.dataset.number=n;const title=document.createElement('span');title.textContent=n+'호';const small=document.createElement('small');small.textContent=done?'● 기록 있음':'○ 기록 없음';b.append(title,small);b.onclick=()=>openTower(n);fragment.append(b);}
