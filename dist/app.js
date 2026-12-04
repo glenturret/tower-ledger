@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=77,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=78,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -64,19 +64,19 @@ function noteSection(scope,part){
 }
 const renderTowerNotes=noteSection('tower','특이사항');
 const renderLineNotes=noteSection('line','선로 특이사항');
-function renderVines(){
+function renderVines(selectedLine){
   const latestLand=new Map();
   for(const r of records){
-    if(r.part!=='부지')continue;
+    if(r.part!=='부지'||(selectedLine&&r.lineId!==selectedLine.id))continue;
     const key=r.lineId+':'+r.tower,previous=latestLand.get(key);
     if(!previous||Date.parse(r.createdAt)>Date.parse(previous.createdAt))latestLand.set(key,r);
   }
   const matches=[...latestLand.values()].filter(r=>r.status!=='초기화'&&r.land.includes('칡넝쿨'));
-  const list=$('vineList');
+  const list=$(selectedLine?'lineVineList':'vineList');
   list.replaceChildren();
-  $('vineTitle').textContent='칡넝쿨 모아보기 · '+matches.length+'기';
+  $(selectedLine?'lineVineTitle':'vineTitle').textContent='칡넝쿨 모아보기 · '+matches.length+'기';
   if(!matches.length)list.textContent='부지에 칡넝쿨을 체크한 철탑이 없습니다.';
-  for(const item of M.LINES){
+  for(const item of selectedLine?[selectedLine]:M.LINES){
     const towers=matches.filter(r=>r.lineId===item.id).sort((a,b)=>a.tower-b.tower);
     if(!towers.length)continue;
     const heading=document.createElement('h3');
@@ -86,10 +86,14 @@ function renderVines(){
     for(const r of towers){
       const button=document.createElement('button');
       button.textContent=r.tower+'호';
-      button.onclick=()=>{lineId=item.id;circuit=1;$('search').value='';setTowerFilter('all');openTower(r.tower);};
+      button.onclick=()=>{
+        if(!selectedLine){lineId=item.id;circuit=1;$('search').value='';setTowerFilter('all');}
+        openTower(r.tower);
+      };
       grid.append(button);
     }
-    list.append(heading,grid);
+    if(!selectedLine)list.append(heading);
+    list.append(grid);
   }
 }
 function renderSceneSummary(s){
@@ -141,7 +145,7 @@ function render(){
   return;
  }
  if(current==='listView'){
-  renderLineNotes();
+  renderLineNotes();renderVines(line());
   const recorded=new Set(records.filter(r=>r.lineId===lineId&&r.tower!==undefined).map(r=>r.tower)),fragment=document.createDocumentFragment();
   $('leftCircuit').value=circuitLayouts[lineId]||'';$('rightCircuit').textContent=oppositeCircuit($('leftCircuit').value);$('circuitLayoutSummary').textContent=layoutLabel();$('lineTitle').textContent=line().name;$('towerCount').textContent=line().count;$('recorded').textContent=recorded.size;
   for(let n=line().start??1;n<=(line().end??line().count);n++){const done=recorded.has(n),b=document.createElement('button');b.className='towercell'+(done?' done':'');b.dataset.number=n;const title=document.createElement('span');title.textContent=n+'호';const small=document.createElement('small');small.textContent=done?'● 기록 있음':'○ 기록 없음';b.append(title,small);b.onclick=()=>openTower(n);fragment.append(b);}
