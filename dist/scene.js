@@ -179,7 +179,22 @@ if(s.ballCircuits||s.ballCount){
   for(const [index,y] of [[0,17],[1,41]]){
     const row=s.ballCircuits?.[index];
     const color=row?.color==='white'?'#ffffff':row?.color==='orange'?'#dc854a':'#a2b4bc';
-    drawMarkerRow(y,row?.count??0,color);
+    drawMarkerRow(y,row?.presence==='no'?0:row?.count??0,color);
+    if(row?.presence==='yes'){
+      // A single illustrated marker denotes presence. Only the top rows count units.
+      const left=index===(s.circuitOneSide==='right'?1:0);
+      const tip=left?268:372, edge=left?0:640, markerX=(tip+edge)/2;
+      x+='<g data-kind="installed-marker-ball" data-circuit="#'+(index+1)+'">';
+      path('M'+tip+' 93 Q'+markerX+' 152 '+edge+' 101','#647e8b',2);
+      x+='<g transform="translate('+markerX+' 124.5)">';
+      circle(0,0,14,'#425964');
+      circle(0,0,12.5,color);
+      path('M-12 -2 Q0 4 12 -2','#697f89',1.4);
+      x+='<ellipse cx="-4" cy="-6" rx="4" ry="2.5" fill="white" opacity=".7"/></g>';
+      text(markerX,155,'#'+(index+1)+' 항공구','#263f50',16);
+      x+='</g>';
+      if(row.count===undefined)text(130,y+5,'유 · 수량 미확인','#354e5a',15);
+    }
     text(20,y+5,'#'+(index+1),'#536c77',14);
   }
   if(!s.ballCircuits)text(320,27,'기존 '+s.ballCount+'개 · 회선별 미지정','#536c77',16);
