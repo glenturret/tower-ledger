@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=71,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=72,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -17,6 +17,46 @@ function ask(title,message,acceptLabel='확인'){return new Promise(resolve=>{co
 async function confirmSave(summary){return await ask('1차 확인','저장할 내용을 확인해주세요.\n'+summary,'계속')&&await ask('2차 확인','이 내용으로 최종 저장할까요?\n'+summary,'최종 저장');}
 function show(view){current=view;['linesView','listView','towerView','settingsView'].forEach(id=>$(id).hidden=id!==view);render();window.scrollTo(0,0);}
 function summary(s){return layoutLabel()+' · 피뢰기 '+(s.arresterRegistered?M.arresterLabel(s):'미등록')+' · 철탑 번호찰 '+(s.towerNumberPlate||'미확인')+' · '+(s.towerType||s.towerHeight?'철탑 '+(s.towerType||'형태 미등록')+' · '+(s.towerHeight?s.towerHeight+' m':'높이 미등록')+' · ':'')+'항공구 '+M.ballLabel(s)+ ' · 항공장애등 '+(s.lightIntensity||'미등록')+' · 애자련 '+(s.insulatorType||'미등록')+' '+(s.stringCount?s.stringCount+'련':'련수 미등록')+' · 가공지선 '+M.groundLabel(s.groundWires)+' · 지형 '+(s.terrain||'미등록');}
+const noteDrafts=new Map();
+const pendingNotes=new Set();
+const noteKey=()=>lineId+':'+tower;
+$('towerNote').oninput=()=>{
+  const value=$('towerNote').value;
+  if(value)noteDrafts.set(noteKey(),value);
+  else noteDrafts.delete(noteKey());
+  $('saveTowerNote').disabled=!value.trim()||pendingNotes.has(noteKey());
+};
+function renderTowerNotes(){
+  const value=noteDrafts.get(noteKey())||'';
+  if($('towerNote').value!==value)$('towerNote').value=value;
+  $('saveTowerNote').disabled=!value.trim()||pendingNotes.has(noteKey());
+  const notes=records.filter(r=>r.part==='특이사항'&&r.lineId===lineId&&r.tower===tower&&r.note);
+  notes.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+  const fragment=document.createDocumentFragment();
+  for(const note of notes){
+    const entry=document.createElement('article'),date=document.createElement('time'),body=document.createElement('p');
+    date.dateTime=note.createdAt;
+    date.textContent='작성일 '+stamp(note.createdAt);
+    body.textContent=note.note;
+    entry.append(date,body);
+    fragment.append(entry);
+  }
+  $('towerNoteHistory').replaceChildren(fragment);
+}
+$('saveTowerNote').onclick=async()=>{
+  const key=noteKey(),draft=noteDrafts.get(key);
+  if(!draft?.trim()||pendingNotes.has(key))return;
+  const record={id:crypto.randomUUID(),lineId,tower,part:'특이사항',status:'등록',note:draft.trim(),land:[],photos:[],createdAt:new Date().toISOString()};
+  pendingNotes.add(key);
+  $('saveTowerNote').disabled=true;
+  try{
+    await transaction('records','readwrite',tx=>tx.objectStore('records').add(record));
+    records.push(record);
+    if(noteDrafts.get(key)===draft)noteDrafts.delete(key);
+    toast(record.tower+'호 특이사항을 저장했습니다.');
+  }catch{toast('메모를 저장하지 못했습니다. 다시 시도해주세요.');}
+  finally{pendingNotes.delete(key);render();}
+};
 function renderVines(){
   const latestLand=new Map();
   for(const r of records){
@@ -62,6 +102,7 @@ function render(){
   return;
  }
  if(current==='towerView'){
+  renderTowerNotes();
   renderRoutes();
   $('towerLine').textContent=line().name;$('towerTitle').textContent=tower+'호 철탑';
   const state=towerSceneState();mainScene.update(state);$('sceneSummary').textContent=summary(state);

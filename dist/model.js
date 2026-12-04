@@ -5,7 +5,7 @@ const LAMP_KEYS=['upperSupply','upperLoad','lowerSupply','lowerLoad'];
 const lampIntensity=(units)=>['고광도','중광도','저광도'].find(v=>LAMP_KEYS.some(k=>units?.[k]===v))||'';
 const validNumbers=g=>['1','2'].includes(g.leftNo)&&['1','2'].includes(g.rightNo)&&g.leftNo!==g.rightNo;
 const sharedPart=p=>['철탑 기본정보','철탑 전경','철탑 번호찰','표시찰','기초','S.B 댐퍼','추락방지장치','가공지선','지형','부지','항공등','항공구','피뢰기','애자련'].includes(p);
-const PARTS=['진입로','철탑 기본정보','철탑 전경','철탑 번호찰','표시찰','기초','S.B 댐퍼','추락방지장치','가공지선','애자련','피뢰기','항공구','항공등','지형','부지'];
+const PARTS=['특이사항','진입로','철탑 기본정보','철탑 전경','철탑 번호찰','표시찰','기초','S.B 댐퍼','추락방지장치','가공지선','애자련','피뢰기','항공구','항공등','지형','부지'];
 const CHOICES={'철탑 번호찰':['부착','미부착','미확인'],'피뢰기':['#1','#2'],'항공등':['고광도','중광도','저광도'],'애자련':['내장','현수'],'지형':['산악지','논','밭','도심지','비닐하우스단지'],'추락방지장치':['일체형','돼지꼬리']};
 const checklistFields={'지형':'terrains','추락방지장치':'fallProtectionTypes'};
 function checkedValues(part,record){
