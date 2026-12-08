@@ -11,23 +11,24 @@ function activePosition(s){
   if(matches.length===1)return matches[0];
 }
 // Oblique span view. The two rails terminate at matching arms on both towers.
+const ecoSteel={shade:'#424632',base:'#657048',light:'#99a47b'};
 function markerSpan(s,id){
   if(!s.ballCircuits&&s.ballCount===undefined)return '';
   const current=s.towerNumber,previous=current>1?(current-1)+'호':'인입측';
   const end=current?current+'호':'현재 철탑';
   const header=previous+' → '+end+' 항공구';
-  const tower=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke-linejoin="round">
-    <path d="M-21 115 -7 0 2 -7 19 108 11 115Z" fill="#d6e1df" fill-opacity=".5" stroke="#708b91"/>
-    <path d="M-21 115 -7 0 11 115 M-15 74 5 40 -10 40 6 74 -21 115 M-11 42 -3 18 -7 0 M-21 115 6 74 -15 74 11 115" stroke="#4c6977" stroke-width="2.5"/>
-    <path d="M-7 0 2 -7 19 108 11 115 M0 40 9 35 M4 74 14 67" stroke="#829aa3" stroke-width="2"/>
-    <path d="M-25 25 -6 9 23 3 10 17 -25 25Z M-29 47 -5 32 26 25 10 40 -29 47Z" stroke="#466471" fill="#b9cbd0" stroke-width="2"/>
+  const tower=(x,y,k,eco=false)=>`<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke-linejoin="round">
+    <path d="M-21 115 -7 0 2 -7 19 108 11 115Z" fill="${eco?ecoSteel.light:'#d6e1df'}" fill-opacity=".5" stroke="${eco?ecoSteel.base:'#708b91'}"/>
+    <path d="M-21 115 -7 0 11 115 M-15 74 5 40 -10 40 6 74 -21 115 M-11 42 -3 18 -7 0 M-21 115 6 74 -15 74 11 115" stroke="${eco?ecoSteel.shade:'#4c6977'}" stroke-width="2.5"/>
+    <path d="M-7 0 2 -7 19 108 11 115 M0 40 9 35 M4 74 14 67" stroke="${eco?ecoSteel.base:'#829aa3'}" stroke-width="2"/>
+    <path d="M-25 25 -6 9 23 3 10 17 -25 25Z M-29 47 -5 32 26 25 10 40 -29 47Z" stroke="${eco?ecoSteel.shade:'#466471'}" fill="${eco?ecoSteel.light:'#b9cbd0'}" stroke-width="2"/>
     </g>`;
   let svg=`<svg data-kind="marker-span" viewBox="0 0 640 272" role="img" aria-label="${header} 구간 개념도" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="${id}-span-bg" x2="0" y2="1"><stop stop-color="#e4f1f4"/><stop offset="1" stop-color="#fafaf2"/></linearGradient></defs>
     <rect width="640" height="272" rx="16" fill="url(#${id}-span-bg)"/>
     <text x="20" y="32" font-size="23" font-weight="700" fill="#233f49">${header}</text>
     <path d="M20 201 Q210 174 300 184 T620 166 L620 210 H20Z" fill="#d7e5da"/>
-    ${tower(544,44,.96)}`;
+    ${tower(544,44,.96,s.towerPaintColor==='친환경')}`;
   const rows=s.ballCircuits||[];
   const summaries=[];
   for(let i=0;i<2;i++){
@@ -67,7 +68,12 @@ if(aviation){
   }
   x+='<defs><linearGradient id="'+id+'-aviation" gradientUnits="userSpaceOnUse" x1="0" y1="93" x2="0" y2="512">'+stops.join('')+'</linearGradient></defs>';
 }
-const paint=color=>aviation&&paintingSteel&&color!=='none'?'url(#'+id+'-aviation)':color;
+const eco=s.towerPaintColor==='친환경';
+if(eco){
+  x+='<defs><linearGradient id="'+id+'-eco" gradientUnits="userSpaceOnUse" x1="200" y1="100" x2="440" y2="490"><stop stop-color="'+ecoSteel.light+'"/><stop offset=".46" stop-color="'+ecoSteel.base+'"/><stop offset="1" stop-color="'+ecoSteel.shade+'"/></linearGradient></defs>';
+}
+const finish=aviation?'aviation':eco?'eco':'';
+const paint=color=>finish&&paintingSteel&&color!=='none'?'url(#'+id+'-'+finish+')':color;
 const path=(d,c,w=2,fill='none')=>{x+='<path d="'+d+'" stroke="'+paint(c)+'" stroke-width="'+w+'" fill="'+paint(fill)+'" stroke-linecap="round" stroke-linejoin="round"/>';};
 const text=(xx,y,t,c='#536c77',size=20)=>{x+='<text x="'+xx+'" y="'+y+'" text-anchor="middle" fill="'+c+'" font-size="'+size+'" font-family="system-ui,sans-serif">'+esc(t)+'</text>';};
 const circle=(xx,y,r,c,cls='')=>{x+='<circle '+(cls?'class="'+cls+'"':'')+' cx="'+xx+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';};
