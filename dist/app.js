@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=81,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=82,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -148,7 +148,7 @@ function render(){
   renderTowerNotes();
   renderRoutes();
   $('towerLine').textContent=line().name;$('towerTitle').textContent=tower+'호 철탑';
-  const state=towerSceneState();mainScene.update(state);renderSceneSummary(state);
+  const state=towerSceneState();mainScene.update(state);renderPhotoPins();renderSceneSummary(state);
   const photoCount=scopedRecords().filter(record=>record.lineId===lineId&&record.tower===tower).reduce((total,record)=>total+record.photos.length,0);$('openPhotoFinder').textContent='사진 찾기'+(photoCount?' · '+photoCount+'장':'');
   renderParts();
   renderTowerOverview();
@@ -275,7 +275,7 @@ window.addEventListener('beforeunload',e=>{if(dirty&&$('editor').open){e.prevent
 function photoBox(src,index,label){const box=document.createElement('div');box.className='photoitem';const img=document.createElement('img');img.src=src;img.alt=label;img.loading='lazy';const b=document.createElement('button');b.type='button';b.textContent='삭제';b.onclick=()=>{photos.splice(index,1);photoPositions.splice(index,1);photoAppliedAt.splice(index,1);dirty=true;renderPhotos();};box.append(img);if(['철탑 번호찰','표시찰','철탑 전경'].includes(part)){const time=document.createElement('small');time.className='photoAppliedTime';time.textContent=photoTimeLabel({photoAppliedAt},index);box.append(time);}box.append(b);return box;}
 function renderPositionPhotos(position,statusId,previewId,label){const items=photos.map((src,index)=>({src,index})).filter(item=>photoPositions[item.index]===position);$(statusId).textContent='현재 사진 '+items.length+'장';$(previewId).replaceChildren(...items.map(item=>photoBox(item.src,item.index,label+' 사진')));}
 function renderPhotos(){const general=photos.map((src,index)=>({src,index})).filter(item=>(photoPositions[item.index]||'general')==='general');$('photoStatus').textContent='현재 사진 '+photos.length+'/8장';$('photoPreview').replaceChildren(...general.map(item=>photoBox(item.src,item.index,'첨부 사진')));for(const args of [['tagSign','tagSignStatus','tagSignPreview','태그 사진'],['dangerSign','dangerSignStatus','dangerSignPreview','위험표시찰'],['nationalSign','nationalSignStatus','nationalSignPreview','국가지점 번호찰'],['upperSupply','upperSupplyPhotoStatus','upperSupplyPhotoPreview','상부 전원'],['upperLoad','upperLoadPhotoStatus','upperLoadPhotoPreview','상부 부하'],['upperSupply','lampUpperSupplyStatus','lampUpperSupplyPreview','상부등 전원'],['upperLoad','lampUpperLoadStatus','lampUpperLoadPreview','상부등 부하'],['lowerSupply','lampLowerSupplyStatus','lampLowerSupplyPreview','하부등 전원'],['lowerLoad','lampLowerLoadStatus','lampLowerLoadPreview','하부등 부하'],['foundationA','foundationAStatus','foundationAPreview','A각'],['foundationB','foundationBStatus','foundationBPreview','B각'],['foundationC','foundationCStatus','foundationCPreview','C각'],['foundationD','foundationDStatus','foundationDPreview','D각'],['foundationOverall','foundationOverallStatus','foundationOverallPreview','기초 전체'],['groundSingleSupply','groundSingleSupplyStatus','groundSingleSupplyPreview','OPGW 전원'],['groundSingleCenter','groundSingleCenterStatus','groundSingleCenterPreview','OPGW 중앙'],['groundSingleLoad','groundSingleLoadStatus','groundSingleLoadPreview','OPGW 부하'],['ground1Supply','ground1SupplyStatus','ground1SupplyPreview','#1 전원'],['ground1Center','ground1CenterStatus','ground1CenterPreview','#1 중앙'],['ground1Load','ground1LoadStatus','ground1LoadPreview','#1 부하'],['ground2Supply','ground2SupplyStatus','ground2SupplyPreview','#2 전원'],['ground2Center','ground2CenterStatus','ground2CenterPreview','#2 중앙'],['ground2Load','ground2LoadStatus','ground2LoadPreview','#2 부하'],['groundControlBox','groundControlBoxStatus','groundControlBoxPreview','OPGW 제어함']])renderPositionPhotos(...args);}
-function compress(file){const detailed=part==='철탑 번호찰';return new Promise((resolve,reject)=>{if(!file.type.startsWith('image/'))return reject(new Error('이미지 파일을 선택해주세요.'));const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const scale=Math.min(1,(detailed?1600:1280)/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',detailed ? .72 : .65));}catch(e){reject(e);}finally{URL.revokeObjectURL(url);}};im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('사진을 읽지 못했습니다. JPEG 사진으로 다시 선택해주세요.'));};im.src=url;});}
+function compress(file,name=part){const detailed=name==='철탑 번호찰';return new Promise((resolve,reject)=>{if(!file.type.startsWith('image/'))return reject(new Error('이미지 파일을 선택해주세요.'));const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const scale=Math.min(1,(detailed?1600:1280)/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',detailed ? .72 : .65));}catch(e){reject(e);}finally{URL.revokeObjectURL(url);}};im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('사진을 읽지 못했습니다. JPEG 사진으로 다시 선택해주세요.'));};im.src=url;});}
 async function addPhotos(event,position='general'){if(processing)return;processing++;$('saveRecord').disabled=true;try{const files=[...event.target.files];if(files.length+photos.length>8)throw new Error('한 기록에는 사진을 최대 8장 넣을 수 있습니다.');for(const file of files){const photo=await compress(file);if(!photos.includes(photo)){photos.push(photo);photoPositions.push(position);photoAppliedAt.push(new Date().toISOString());dirty=true;}}renderPhotos();}catch(e){renderPhotos();toast(e.message);}finally{event.target.value='';processing--;$('saveRecord').disabled=false;}}
 
 $('camera').onchange=event=>addPhotos(event);$('gallery').onchange=event=>addPhotos(event);for(const [id,position] of Object.entries({tagSignCamera:'tagSign',tagSignGallery:'tagSign',dangerSignCamera:'dangerSign',dangerSignGallery:'dangerSign',nationalSignCamera:'nationalSign',nationalSignGallery:'nationalSign',upperSupplyCamera:'upperSupply',upperSupplyGallery:'upperSupply',upperLoadCamera:'upperLoad',upperLoadGallery:'upperLoad',lampUpperSupplyPhoto:'upperSupply',lampUpperLoadPhoto:'upperLoad',lampLowerSupplyPhoto:'lowerSupply',lampLowerLoadPhoto:'lowerLoad',foundationAPhoto:'foundationA',foundationBPhoto:'foundationB',foundationCPhoto:'foundationC',foundationDPhoto:'foundationD',foundationOverallPhoto:'foundationOverall',groundSingleSupplyPhoto:'groundSingleSupply',groundSingleCenterPhoto:'groundSingleCenter',groundSingleLoadPhoto:'groundSingleLoad',ground1SupplyPhoto:'ground1Supply',ground1CenterPhoto:'ground1Center',ground1LoadPhoto:'ground1Load',ground2SupplyPhoto:'ground2Supply',ground2CenterPhoto:'ground2Center',ground2LoadPhoto:'ground2Load',groundControlBoxPhoto:'groundControlBox'}))$(id).onchange=event=>addPhotos(event,position);
@@ -643,4 +643,164 @@ function fillPairedLineFields(name,record){
     for(const id of ['upperPairedLine','lowerPairedLine'])$(id).placeholder='예: '+line().name;
   }
   updatePairedLineFields();
+}
+
+// Keep the controls aligned with the tower even when the span diagram is present.
+const pinParts = [
+  '가공지선','항공구','애자련','항공등','S.B 댐퍼','피뢰기',
+  '철탑 번호찰','표시찰','추락방지장치','철탑 전경','기초','부지'
+];
+function renderPhotoPins(){
+  const scene = $('mainScene');
+  let layer = scene.querySelector('.pinLayer');
+  if(!layer){
+    const diagram = scene.querySelector('svg:not([data-kind])');
+    const frame = document.createElement('div');
+    frame.className = 'pinFrame';
+    diagram.replaceWith(frame);
+    layer = document.createElement('div');
+    layer.className = 'pinLayer';
+    frame.append(diagram,layer);
+  }
+  layer.hidden = $('togglePins').getAttribute('aria-pressed') === 'false';
+  layer.replaceChildren();
+  for(const name of pinParts){
+    const count = latest(name)?.photos.length || 0;
+    const button = document.createElement('button');
+    button.className = 'pinButton' + (count ? '' : ' empty');
+    button.textContent = name === '항공등' ? '항공장애등' : name;
+    button.setAttribute('aria-label',equipmentName(name)+' 사진 '+count+'장');
+    button.onclick = () => openPinSheet(name);
+    layer.append(button);
+  }
+}
+$('togglePins').onclick = function(){
+  const visible = this.getAttribute('aria-pressed') !== 'true';
+  this.setAttribute('aria-pressed',String(visible));
+  this.textContent = visible ? '사진 표시 숨기기' : '사진 표시 보기';
+  renderPhotoPins();
+};
+
+function pinPositions(name,record){
+  switch(name){
+    case '애자련': return ['upperSupply','upperLoad'];
+    case '항공등': return ['upperSupply','upperLoad','lowerSupply','lowerLoad'];
+    case '기초': return ['foundationOverall','foundationA','foundationB','foundationC','foundationD'];
+    case '표시찰': return ['dangerSign','nationalSign','tagSign'];
+    case '가공지선': {
+      const ground = record?.groundWires;
+      if(!ground) return [];
+      const prefixes = ground.count === 1 ? ['groundSingle'] : ['ground1','ground2'];
+      const slots = prefixes.flatMap(prefix => ['Supply','Center','Load'].map(side => prefix+side));
+      if(ground.count === 1 || [ground.left,ground.right].includes('OPGW')) slots.push('groundControlBox');
+      return slots;
+    }
+    default: return ['general'];
+  }
+}
+$('pinClose').onclick = () => $('pinSheet').close();
+$('pinSheet').oncancel = event => { if(saving) event.preventDefault(); };
+function openPinSheet(name,groundWires){
+  const record = latest(name);
+  const images = record?.photos || [];
+  const positions = images.map((_,i) => record.photoPositions?.[i] || 'general');
+  const slots = pinPositions(name,groundWires ? {groundWires} : record);
+  const rows = $('pinRows');
+  rows.replaceChildren();
+  $('pinTower').textContent = line().name+' · '+tower+'호';
+  $('pinTitle').textContent = equipmentName(name)+' · '+images.length+'/8장';
+  $('pinHelp').textContent = '사진을 누르면 확대됩니다. ＋로 선택한 사진은 바로 저장됩니다.';
+  if(!slots.length){
+    $('pinHelp').textContent = '사진과 함께 저장할 가공지선 구성을 선택하세요. 2조는 화면 왼쪽부터 표시합니다.';
+    for(const [left,right] of [['OPGW'],['OPGW','GW'],['GW','OPGW'],['OPGW','OPGW'],['GW','GW']]){
+      const setup = document.createElement('button');
+      setup.className = 'groundPreset';
+      setup.textContent = right ? '2조 · '+left+' / '+right : '1조 · OPGW';
+      setup.onclick = () => openPinSheet(name,{
+        direction:'1호→2호 정방향',
+        ...(right ? {count:2,left,right} : {count:1,position:'중앙',single:left})
+      });
+      rows.append(setup);
+    }
+  }
+  if(groundWires){
+    const change = document.createElement('button');
+    change.className = 'groundPreset';
+    change.textContent = M.groundLabel(groundWires)+' · 다시 선택';
+    change.onclick = () => openPinSheet(name);
+    rows.append(change);
+  }
+  if(images.length >= 8) $('pinHelp').textContent = '사진 8장이 모두 찼습니다. 설비 항목에서 사진을 정리할 수 있습니다.';
+  for(const position of new Set([...slots,...positions])){
+    const label = position === 'general' && slots.includes(position) ? equipmentName(name) : photoPositionLabel(position);
+    const row = document.createElement('div');
+    row.className = 'pinRow';
+    const title = document.createElement('strong');
+    title.textContent = label;
+    if(!positions.includes(position)) title.className = 'empty';
+    row.append(title);
+    if(slots.includes(position) && images.length < 8){
+      const add = document.createElement('button');
+      add.textContent = '＋ 사진';
+      add.setAttribute('aria-label',label+' 사진 추가');
+      add.onclick = () => {
+        const input = $('pinFile');
+        input.value = '';
+        input.onchange = () => savePinPhoto(name,position,input.files[0],groundWires);
+        input.click();
+      };
+      row.append(add);
+    }
+    const thumbs = document.createElement('div');
+    thumbs.className = 'pinThumbs';
+    images.forEach((src,i) => {
+      if(positions[i] !== position) return;
+      const thumb = document.createElement('button');
+      const img = new Image();
+      img.src = src;
+      img.alt = label+' 사진 '+(i+1);
+      thumb.append(img);
+      thumb.onclick = () => showPhoto(src,label,$('pinTower').textContent+' · '+photoTimeLabel(record,i));
+      thumbs.append(thumb);
+    });
+    if(thumbs.childElementCount) row.append(thumbs);
+    rows.append(row);
+  }
+  if(!$('pinSheet').open) $('pinSheet').showModal();
+}
+
+async function savePinPhoto(name,position,file,groundWires){
+  if(!file || saving) return;
+  saving = true;
+  $('pinClose').disabled = true;
+  $('pinRows').inert = true;
+  $('pinHelp').textContent = '사진을 저장하고 있습니다…';
+  try{
+    const src = await compress(file,name);
+    const last = latest(name);
+    const images = last?.photos || [];
+    if(images.length >= 8) throw Error('한 기록에 최대 8장까지 저장할 수 있습니다.');
+    const positions = images.map((_,i) => last.photoPositions?.[i] || 'general');
+    if(images.some((photo,i) => photo === src && positions[i] === position)) throw Error('이미 이 위치에 저장한 사진입니다.');
+    const now = new Date().toISOString();
+    const record = {
+      note:'',land:[],...last,id:crypto.randomUUID(),lineId,tower,part:name,status:'등록',createdAt:now,
+      photos:[...images,src],photoPositions:[...positions,position],
+      photoAppliedAt:[...images.map((_,i) => last.photoAppliedAt?.[i] || last.createdAt),now]
+    };
+    if(groundWires) record.groundWires = groundWires;
+    if(name === '피뢰기' && !record.arresterCircuit && !record.arresterCircuits) record.arresterCircuits = [];
+    M.validate({format:'tower-ledger',version:5,records:[record]});
+    await transaction('records','readwrite',tx => tx.objectStore('records').add(record));
+    records.push(record);
+    render();
+    openPinSheet(name);
+    if(name === '철탑 번호찰') void readPlatePhoto(src,{autoSave:true});
+  }catch(error){
+    $('pinHelp').textContent = error.message || '사진을 저장하지 못했습니다. 저장 공간을 확인해주세요.';
+  }finally{
+    saving = false;
+    $('pinClose').disabled = false;
+    $('pinRows').inert = false;
+  }
 }
