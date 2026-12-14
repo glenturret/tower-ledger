@@ -218,3 +218,11 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 #landOptions input { accent-color:#196747 }
 #modelPanel .directionLabel { font-size:13px; line-height:1.55 }
 #equipmentHeading { flex-wrap:wrap }
+
+.brand #versionBadge { font-size:12px; letter-spacing:0; color:#d5e7c4 }
+#updateNotice {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:10px max(16px,calc((100% - 850px)/2)); background:#fff2ca;
+  font-size:14px; line-height:1.45; color:#503e14;
+}
+#applyUpdate { flex:none; min-height:44px; padding:8px 12px; background:#194a41; color:white }

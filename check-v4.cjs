@@ -74,3 +74,10 @@ assert.deepEqual(restored[0].points,legacyRoute.points);
 assert.doesNotMatch(html,/진입로|routeStart|routes\.js/);
 assert.doesNotMatch(js,/renderRoutes|navigator\.geolocation/);
 console.log('PASS legacy GPS backup compatibility without route controls');
+
+const release=require('./dist/version.json').version;
+assert.equal(Number(js.match(/const APP_VERSION=(\d+)/)[1]),release);
+const localAssets=[...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))\?v=(\d+)"/g)];
+assert(localAssets.some(([,name])=>name==='app.js'));
+for(const [,name,version] of localAssets)assert.equal(Number(version),release,name);
+console.log('PASS release version matches the app and asset URLs');
