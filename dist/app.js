@@ -1,6 +1,8 @@
 'use strict';
-const APP_VERSION=89,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=90,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
+const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
+let lineVoltages={};
 const mainScene=TowerScene.mount($('mainScene'),{interactive:true}),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
 let pendingPlateAutoRead;
@@ -12,7 +14,14 @@ const line=()=>M.LINES.find(l=>l.id===lineId),latest=p=>M.latest(scopedRecords()
 function toast(message){const el=$('toast'),dialogs=[...document.querySelectorAll('dialog[open]')],host=dialogs.at(-1)||document.body;if(el.parentElement!==host)host.append(el);el.textContent=message;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,5000);}
 function req(r){return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 function transaction(stores,mode,action){return new Promise((resolve,reject)=>{const tx=db.transaction(stores,mode);action(tx);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('저장이 취소되었습니다.'));});}
-async function reload(){records=(await req(db.transaction('records').objectStore('records').getAll())).map(M.migrate);const saved=await req(db.transaction('meta').objectStore('meta').get('circuitLayouts'));circuitLayouts=validatedLayouts(saved?.value);render();}
+async function reload(){
+  records=(await req(db.transaction('records').objectStore('records').getAll())).map(M.migrate);
+  const saved=await req(db.transaction('meta').objectStore('meta').get('circuitLayouts'));
+  circuitLayouts=validatedLayouts(saved?.value);
+  const voltages=await req(db.transaction('meta').objectStore('meta').get('lineVoltages'));
+  applyVoltages(voltages?.value);
+  render();
+}
 function ask(title,message,acceptLabel='확인'){return new Promise(resolve=>{const dialog=$('confirmDialog');$('confirmTitle').textContent=title;$('confirmMessage').textContent=message;$('acceptConfirm').textContent=acceptLabel;dialog.returnValue='';dialog.addEventListener('close',()=>resolve(dialog.returnValue==='accept'),{once:true});dialog.showModal();});}
 async function confirmSave(summary){return await ask('1차 확인','저장할 내용을 확인해주세요.\n'+summary,'계속')&&await ask('2차 확인','이 내용으로 최종 저장할까요?\n'+summary,'최종 저장');}
 function show(view){current=view;['linesView','listView','towerView','settingsView'].forEach(id=>$(id).hidden=id!==view);render();window.scrollTo(0,0);}
@@ -137,7 +146,7 @@ function render(){
   return;
  }
  if(current==='listView'){
-  renderLineNotes();renderLineVines();
+  renderVoltage();renderLineNotes();renderLineVines();
   const recorded=new Set(records.filter(r=>r.lineId===lineId&&r.tower!==undefined).map(r=>r.tower)),fragment=document.createDocumentFragment();
   $('leftCircuit').value=circuitLayouts[lineId]||'';$('rightCircuit').textContent=oppositeCircuit($('leftCircuit').value);$('circuitLayoutSummary').textContent=layoutLabel();$('lineTitle').textContent=line().name;$('towerCount').textContent=line().count;$('recorded').textContent=recorded.size;
   for(let n=line().start??1;n<=(line().end??line().count);n++){const done=recorded.has(n),b=document.createElement('button');b.className='towercell'+(done?' done':'');b.dataset.number=n;const title=document.createElement('span');title.textContent=n+'호';const small=document.createElement('small');small.textContent=done?'● 기록 있음':'○ 기록 없음';b.append(title,small);b.onclick=()=>openTower(n);fragment.append(b);}
@@ -270,8 +279,8 @@ $('closeEditor').onclick=closeEditor;$('editor').addEventListener('cancel',e=>{e
 $('recordForm').onsubmit=async e=>{e.preventDefault();if(processing)return toast('사진을 처리하는 중입니다. 잠시만 기다려주세요.');if(saving)return;if(resetPending)return saveResetRecord();const choice=$('choiceInput').value,balls=readBallInput(),ballCount=balls.ballCount;if(part==='항공구'&&ballCount!==undefined&&(!Number.isInteger(ballCount)||ballCount<0||ballCount>100))return toast('항공구 총수는 0~100개로 입력해주세요.');if(part==='항공구'&&balls.ballCircuits&&!M.validBallCircuits(balls.ballCircuits,ballCount))return toast('각 회선의 개수와 색상을 확인해주세요.');if(!['애자련','항공등'].includes(part)&&!M.checklistFields[part]&&M.CHOICES[part]&&!M.CHOICES[part].includes(choice))return toast('항목을 선택해주세요.');const insulator=readInsulator(),groundWires=selected('groundCount')?readGround():undefined;if(part==='애자련'&&!M.validStrings(insulator))return toast('애자련 형태와 배치를 확인해주세요.');if(part==='가공지선'&&groundWires&&!M.validGround(groundWires))return toast('가공지선 조수와 종류를 선택해주세요.');if(part==='철탑 기본정보'&&!readTower().towerType&&!readTower().towerHeight&&!readTower().towerCircuitCount&&!readTower().towerPaintColor&&readTower().spacerCount===undefined)return toast('철탑 기본정보를 한 항목 이상 입력해주세요.');if(part==='철탑 기본정보'){const {pairedLines}=readTower();if(pairedLines?.upper&&pairedLines.upper===pairedLines.lower)return toast('상부와 하부에 서로 다른 선로명을 입력해주세요.');}const lampUnits=readLamps(),insulatorYear=Number($('insulatorYear').value)||undefined,insulatorDiscs=Number($('insulatorDiscs').value)||undefined;if(part==='철탑 기본정보'&&optionalCount('spacerCount')!==undefined&&!Number.isSafeInteger(optionalCount('spacerCount')))return toast('스페이서 개수를 정수로 입력해주세요.');const record={id:crypto.randomUUID(),lineId,tower,part,...(M.sharedPart(part)?{}:{circuit}),...(part==='추락방지장치'?{fallProtectionPositions:readPartChecklist('fallPositions')}:{}),status:'등록',note:$('noteInput').value.trim(),land:part==='부지'?[...$('landOptions').querySelectorAll('input:checked')].map(x=>x.value):[],photos:[...photos],photoPositions:[...photoPositions],photoAppliedAt:[...photoAppliedAt],createdAt:new Date().toISOString(),...(part==='항공구'?balls:part==='항공등'?{lampUnits}:part==='애자련'?{...insulator,insulatorYear,insulatorDiscs,...supportCounts()}:part==='S.B 댐퍼'?readDamperCounts():M.checklistFields[part]?{[M.checklistFields[part]]:readPartChecklist()}:part==='철탑 번호찰'?{towerNumberPlate:choice}:part==='피뢰기'?{arresterCircuit:choice}:part==='가공지선'?{groundWires,groundDamper1:optionalCount('groundDamper1'),groundDamper2:optionalCount('groundDamper2'),opgwBoxInstalled:$('opgwBoxInstalled').checked}:part==='철탑 기본정보'?readTower():{})};const arrester=arresterRecordForSave(record);if(!await confirmSave(line().name+(M.sharedPart(part)?'':' #'+circuit)+' / '+tower+'호 / '+equipmentName(part)+' / '+M.label(record)+(arrester?' / 피뢰기 '+M.label(arrester):'')))return;saving=true;$('saveRecord').disabled=true;try{await transaction('records','readwrite',tx=>{const store=tx.objectStore('records');store.add(record);if(arrester)store.add(arrester);});const newPlatePhoto=record.part==="철탑 번호찰"?record.photos.filter(src=>!latest("철탑 번호찰")?.photos.includes(src)).at(-1):undefined;records.push(record);if(arrester)records.push(arrester);dirty=false;$('editor').close();render();toast('관리대장에 저장했습니다.');if(newPlatePhoto)void readPlatePhoto(newPlatePhoto,{autoSave:true});navigator.storage?.persist?.().catch(()=>{});}catch(err){toast('저장하지 못했습니다. 저장 공간을 확인해주세요.');}finally{saving=false;$('saveRecord').disabled=false;}};
 $('back').onclick=()=>show('listView');$('linesBack').onclick=()=>show('linesView');$('search').oninput=filterTowerGrid;$('settingsBtn').onclick=()=>{if(current!=='settingsView')previous=current;show('settingsView');};$('settingsBack').onclick=()=>show(previous);
 $('appVersion').textContent='v'+APP_VERSION;$('updateBtn').onclick=async()=>{const button=$('updateBtn'),status=$('updateStatus');button.disabled=true;status.textContent='최신 버전을 확인하는 중입니다.';try{const response=await fetch('version.json?check='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error();const latestVersion=Number((await response.json()).version);if(!Number.isInteger(latestVersion))throw Error();if(latestVersion>APP_VERSION){status.textContent='새 버전을 불러옵니다.';const url=new URL(location.href);url.searchParams.set('appVersion',latestVersion);location.replace(url);}else status.textContent='현재 최신 버전입니다.';}catch{status.textContent='버전을 확인하지 못했습니다. 인터넷 연결을 확인해주세요.';}finally{button.disabled=false;}};
-$('exportBtn').onclick=()=>{const data={format:'tower-ledger',version:5,exportedAt:new Date().toISOString(),lines:M.LINES,records,circuitLayouts};const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='철탑대장-전체선로-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('backupStatus').textContent='전체 선로 백업을 요청했습니다. 파일 앱에서 저장 여부를 확인하세요.';};
-$('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=M.validate(data);if(data.version<3&&!await ask('이전 백업 불러오기','이전 버전 백업은 345KV 신남원-의령에 연결됩니다.','계속'))return;const ids=new Set(records.map(r=>r.id)),add=incoming.filter(r=>!ids.has(r.id));if(!await confirmSave(add.length+'개 기록을 각 선로에 추가 (기존 기록 유지)'))return;const layouts={...validatedLayouts(data.circuitLayouts),...circuitLayouts};await transaction(['records','meta'],'readwrite',tx=>{add.forEach(r=>tx.objectStore('records').add(r));tx.objectStore('meta').put({key:'circuitLayouts',value:layouts});});await reload();toast(add.length+'개 기록을 불러왔습니다.');}catch(err){toast('불러오기 실패: '+err.message);}finally{e.target.value='';}};
+$('exportBtn').onclick=()=>{const data={format:'tower-ledger',version:5,exportedAt:new Date().toISOString(),lines:M.LINES,records,circuitLayouts,lineVoltages};const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='철탑대장-전체선로-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('backupStatus').textContent='전체 선로 백업을 요청했습니다. 파일 앱에서 저장 여부를 확인하세요.';};
+$('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=M.validate(data);if(data.version<3&&!await ask('이전 백업 불러오기','이전 버전 백업은 345KV 신남원-의령에 연결됩니다.','계속'))return;const ids=new Set(records.map(r=>r.id)),add=incoming.filter(r=>!ids.has(r.id));if(!await confirmSave(add.length+'개 기록을 각 선로에 추가 (기존 기록 유지)'))return;const layouts={...validatedLayouts(data.circuitLayouts),...circuitLayouts};await transaction(['records','meta'],'readwrite',tx=>{add.forEach(r=>tx.objectStore('records').add(r));tx.objectStore('meta').put({key:'circuitLayouts',value:layouts});mergeVoltages(tx,data.lineVoltages,true);});await reload();toast(add.length+'개 기록을 불러왔습니다.');}catch(err){toast('불러오기 실패: '+err.message);}finally{e.target.value='';}};
 window.addEventListener('beforeunload',e=>{if(dirty&&$('editor').open){e.preventDefault();e.returnValue='';}});
 (async()=>{try{const open=indexedDB.open('tower-ledger-v1',1);open.onupgradeneeded=()=>{open.result.createObjectStore('records',{keyPath:'id'});open.result.createObjectStore('meta',{keyPath:'key'});};db=await req(open);await reload();}catch(err){toast('저장소를 열 수 없습니다. Safari 일반 모드에서 다시 열어주세요.');document.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);}})();
 function photoBox(src,index,label){const box=document.createElement('div');box.className='photoitem';const img=document.createElement('img');img.src=src;img.alt=label;img.loading='lazy';const b=document.createElement('button');b.type='button';b.textContent='삭제';b.onclick=()=>{photos.splice(index,1);photoPositions.splice(index,1);photoAppliedAt.splice(index,1);dirty=true;renderPhotos();};box.append(img);if(['철탑 번호찰','표시찰','철탑 전경'].includes(part)){const time=document.createElement('small');time.className='photoAppliedTime';time.textContent=photoTimeLabel({photoAppliedAt},index);box.append(time);}box.append(b);return box;}
@@ -288,6 +297,7 @@ function updateStringOptions(){
   const type=selected('insulatorType');
   $('stringOptions').dataset.type=type;
   if(type!==legacyLayout?.insulatorType || selected('stringCount')) legacyLayout=null;
+  renderStrengthReference(readInsulator());
   const help=$('stringHelp');
   help.hidden=!legacyLayout;
   help.textContent=legacyLayout
@@ -840,4 +850,127 @@ async function savePinPhoto(name,position,file,groundWires){
     $('pinClose').disabled = false;
     $('pinRows').inert = false;
   }
+}
+
+function validVoltages(values){
+  return Object.fromEntries(M.LINES.flatMap(({id})=>
+    [154,345].includes(values?.[id]) ? [[id,values[id]]] : []
+  ));
+}
+
+function applyVoltages(values){
+  lineVoltages=validVoltages(values);
+  for(const item of M.LINES){
+    const original=originalNames.get(item.id);
+    const voltage=lineVoltages[item.id];
+    item.name=voltage ? voltage+'kV '+original.replace(/^\d+kV\s*/i,'') : original.replace(/^(154|345)KV/,'$1kV');
+  }
+}
+
+function currentVoltage(){
+  const prefix=originalNames.get(lineId).match(/^(154|345)kV/i);
+  return lineVoltages[lineId] ?? Number(prefix?.[1] || 0);
+}
+
+function renderVoltage(){
+  const voltage=currentVoltage();
+  for(const input of $('lineVoltage').querySelectorAll('input')){
+    input.checked=Number(input.value)===voltage;
+  }
+  $('voltageStatus').textContent=voltage ? '이 선로의 모든 철탑에 적용됩니다.' : '전압 미선택 · 선택하면 선로 전체에 자동 저장됩니다.';
+}
+
+// Read and merge inside the write transaction so another tab's choices survive.
+function mergeVoltages(tx,values,keepExisting){
+  const store=tx.objectStore('meta');
+  const read=store.get('lineVoltages');
+  const incoming=validVoltages(values);
+  read.onsuccess=()=>{
+    const previous=validVoltages(read.result?.value);
+    const value=keepExisting ? {...incoming,...previous} : {...previous,...incoming};
+    store.put({key:'lineVoltages',value});
+  };
+}
+
+$('lineVoltage').onchange=async event=>{
+  const id=lineId;
+  const voltage=Number(event.target.value);
+  $('lineVoltage').disabled=true;
+  try{
+    await transaction('meta','readwrite',tx=>mergeVoltages(tx,{[id]:voltage},false));
+    applyVoltages({...lineVoltages,[id]:voltage});
+    if(current==='listView'){
+      $('lineTitle').textContent=line().name;
+      renderVoltage();
+      if(lineId===id) $('voltageStatus').textContent=voltage+'kV · 선로 전체에 저장했습니다.';
+    }else if(current==='linesView') render();
+    else if(current==='towerView'){
+      $('towerLine').textContent=line().name;
+      if($('editor').open && part==='애자련') updateStringOptions();
+    }
+  }catch{
+    renderVoltage();
+    toast('선로 전압을 저장하지 못했습니다.');
+  }finally{
+    $('lineVoltage').disabled=false;
+  }
+};
+
+// 송전전기원 실무과정 표 1-2. Preserve distinct ratings for the same conductor.
+const strengthRows=[
+  [154,'현수',1,'330·410㎟ 단도체·복도체','25,000 lbs',4000],
+  [154,'현수',2,'330·410㎟ 단도체·복도체','25,000 lbs',4800],
+  [154,'내장',1,'330㎟ 단도체','25,000 lbs',4000],
+  [154,'내장',1,'330㎟ 단도체','36,000 lbs',5500],
+  [154,'내장',2,'330㎟ 단도체·복도체','25,000 lbs',4800],
+  [154,'내장',2,'410㎟ 복도체','36,000 lbs',6600],
+  [345,'현수',1,'480㎟ 4도체','210 kN',7000],
+  [345,'현수',1,'480㎟ 복도체','25,000 lbs',4000],
+  [345,'현수',2,'480㎟ 4도체','210 kN',8400],
+  [345,'현수',2,'480㎟ 4도체 · 중다설 및 장경간용','300 kN',12000],
+  [345,'현수',2,'480㎟ 복도체 · 선로 직각','25,000 lbs',4000],
+  [345,'현수',2,'480㎟ 복도체 · 선로 평행','25,000 lbs',4800],
+  [345,'내장',2,'480㎟ 4도체','300 kN',12000],
+  [345,'내장',2,'480㎟ 복도체','36,000 lbs',6600]
+];
+
+function renderStrengthReference({insulatorType,stringCount,stringArrangement}){
+  const panel=$('strengthReference');
+  const voltage=currentVoltage();
+  const key=[voltage,insulatorType,stringCount,stringArrangement].join('/');
+  if(panel.dataset.selection===key) return;
+  panel.dataset.selection=key;
+  panel.hidden=!stringCount || stringCount>2 || !!stringArrangement;
+  panel.replaceChildren();
+  if(panel.hidden) return;
+  if(!voltage){
+    panel.textContent='선로 목록에서 해당 선로를 열고 전압을 선택하면 애자 강도와 최대사용하중이 표시됩니다.';
+    return;
+  }
+  const heading=document.createElement('strong');
+  heading.textContent=voltage+'kV · '+(insulatorType||'현수 및 내장')+' '+stringCount+'련';
+  panel.append(heading);
+  const rows=strengthRows.filter(([kv,type,count])=>
+    kv===voltage && (!insulatorType || type===insulatorType) && count===stringCount
+  );
+  if(rows.length){
+    const table=document.createElement('table');
+    table.innerHTML='<thead><tr><th>전선·조건</th><th>애자 강도</th><th>최대사용하중<br>(kgf)</th></tr></thead>';
+    const body=table.createTBody();
+    for(const [,type,,wire,strength,load] of rows){
+      const row=body.insertRow();
+      row.insertCell().textContent=insulatorType ? wire : type+' · '+wire;
+      row.insertCell().textContent=strength;
+      row.insertCell().textContent=load.toLocaleString('ko-KR');
+    }
+    panel.append(table);
+  }else{
+    panel.append(document.createElement('br'),'해당 조합은 교재에 기재되지 않았습니다.');
+  }
+  const source=document.createElement('small');
+  source.textContent='교재 표 1-2 참고값 · 애자장치 최대사용하중';
+  if(voltage===154 && insulatorType!=='현수' && stringCount===1){
+    source.textContent+=' · 원표에 330㎟ 단도체가 두 강도로 기재되어 있습니다.';
+  }
+  panel.append(source);
 }
