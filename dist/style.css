@@ -155,13 +155,11 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 }
 #stringOptions[data-type=""] i { display:none }
 #stringOptions[data-type="내장"] i { transform:rotate(90deg) }
-#stringOptions :is([value="1"],[value="3"]) + span i { background:var(--strand) }
-#stringOptions :not([value="1"]) + span i::before,
-#stringOptions :not([value="1"]) + span i::after {
+#stringOptions [value="1"] + span i { background:var(--strand) }
+#stringOptions [value="2"] + span i::before,
+#stringOptions [value="2"] + span i::after {
   content:""; position:absolute; top:0; bottom:0; width:8px; background:var(--strand);
 }
-#stringOptions i::before { left:1px }
-#stringOptions i::after { right:1px }
 #stringOptions [value="2"] + span i::before { left:6px }
 #stringOptions [value="2"] + span i::after { right:6px }
 #insulatorFields .equipmentGrid label { display:block; margin:0 }
