@@ -67,3 +67,10 @@ for(const towerCircuitCount of [2,4]){
   }
 }
 console.log('PASS tension jumpers and mirrored strings, one photo target per attachment');
+
+const legacyRoute={...base,id:'archived-walk',part:'진입로',points:[{lat:35,lon:128,time:1700000000000}]};
+const restored=M.validate(JSON.parse(JSON.stringify({format:'tower-ledger',version:5,records:[legacyRoute,base]})));
+assert.deepEqual(restored[0].points,legacyRoute.points);
+assert.doesNotMatch(html,/진입로|routeStart|routes\.js/);
+assert.doesNotMatch(js,/renderRoutes|navigator\.geolocation/);
+console.log('PASS legacy GPS backup compatibility without route controls');

@@ -527,8 +527,9 @@ function mount(onString){
     if(action){ event.preventDefault(); action(); }
   };
   const touches = new Map();
-  let tap;
+  let tap, pendingLevel;
   canvas.onpointerdown = event=>{
+    pendingLevel=undefined;
     if(event.button!==0 || touches.size>=2) return;
     tap=touches.size===0 ? event : null;
     canvas.setPointerCapture(event.pointerId);
@@ -568,6 +569,12 @@ function mount(onString){
         level=point.level;
       }
     }
+    pendingLevel=level;
+  };
+  // Opening on pointerup lets the subsequent touch click hit a new dialog button.
+  canvas.onclick=()=>{
+    const level=pendingLevel;
+    pendingLevel=undefined;
     if(level!==undefined) onString?.(level);
   };
   return {

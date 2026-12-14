@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=94,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=95,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
 let lineVoltages={};
@@ -136,10 +136,12 @@ $('towerShortcuts').onclick=e=>{
   }
   if(target)$(target==='mainScene'?'equipmentHeading':target).scrollIntoView({block:'start'});
 };
+// Retain legacy GPS records for backup round trips only.
+const isLedgerRecord=record=>record.part!=='진입로';
 function render(){
  if(current==='linesView'){
   const recordedByLine=new Map(M.LINES.map(item=>[item.id,new Set()]));
-  for(const record of records)if(record.tower!==undefined)recordedByLine.get(record.lineId)?.add(record.tower);
+  for(const record of records)if(isLedgerRecord(record)&&record.tower!==undefined)recordedByLine.get(record.lineId)?.add(record.tower);
   const fragment=document.createDocumentFragment();
   for(const item of M.LINES){const b=document.createElement('button');b.className='linecard';const title=document.createElement('strong');title.textContent=item.name;const detail=document.createElement('span');detail.textContent=(item.start?item.start+'~'+item.end+'호 · ':'')+item.count+'기 · 등록 '+recordedByLine.get(item.id).size+'기';const arrow=document.createElement('span');arrow.textContent='›';const progress=document.createElement('progress');
     progress.max=item.count;progress.value=recordedByLine.get(item.id).size;
@@ -150,7 +152,7 @@ function render(){
  }
  if(current==='listView'){
   renderVoltage();renderLineNotes();renderLineVines();
-  const recorded=new Set(records.filter(r=>r.lineId===lineId&&r.tower!==undefined).map(r=>r.tower)),fragment=document.createDocumentFragment();
+  const recorded=new Set(records.filter(r=>isLedgerRecord(r)&&r.lineId===lineId&&r.tower!==undefined).map(r=>r.tower)),fragment=document.createDocumentFragment();
   $('leftCircuit').value=circuitLayouts[lineId]||'';$('rightCircuit').textContent=oppositeCircuit($('leftCircuit').value);$('circuitLayoutSummary').textContent=layoutLabel();$('lineTitle').textContent=line().name;$('towerCount').textContent=line().count;$('recorded').textContent=recorded.size;
   for(let n=line().start??1;n<=(line().end??line().count);n++){const done=recorded.has(n),b=document.createElement('button');b.className='towercell'+(done?' done':'');b.dataset.number=n;const title=document.createElement('span');title.textContent=n+'호';const small=document.createElement('small');small.textContent=done?'● 기록 있음':'○ 기록 없음';b.append(title,small);b.onclick=()=>openTower(n);fragment.append(b);}
   $('towerGrid').replaceChildren(fragment);filterTowerGrid();
@@ -158,7 +160,6 @@ function render(){
  }
  if(current==='towerView'){
   renderTowerNotes();
-  renderRoutes();
   $('towerLine').textContent=line().name;$('towerTitle').textContent=tower+'호 철탑';
   const state=towerSceneState();mainScene.update(state);if($('detailScene').open)detailedScene.update(state);renderPhotoPins();renderSceneSummary(state);
   const photoCount=scopedRecords().filter(record=>record.lineId===lineId&&record.tower===tower).reduce((total,record)=>total+record.photos.length,0);$('openPhotoFinder').textContent='사진 찾기'+(photoCount?' · '+photoCount+'장':'');
@@ -348,7 +349,7 @@ function towerSceneState(){
     insulatorPhotos:insulatorSlots.map(pair=>pair.filter(key=>positions.includes(key)).length)
   };
 }
-function scopedRecords(){return records.filter(r=>M.sharedPart(r.part)||r.circuit===undefined||r.circuit===circuit);}
+function scopedRecords(){return records.filter(r=>isLedgerRecord(r)&&(M.sharedPart(r.part)||r.circuit===undefined||r.circuit===circuit));}
 function updateTypeField(){
   const custom = !$('towerTypeChoice').value;
   $('towerType').hidden = !custom;
