@@ -299,10 +299,10 @@ function buildTower(state,activePair){
       beam([0,y+2,z],[0,y+3,z],1.9,intensity==='고광도'?white:orange);
     }
   }
-  return {parts,pole,targets};
+  return {parts,pole,targets,four};
 }
 
-function draw(canvas,{parts,pole,targets},view){
+function draw(canvas,{parts,pole,targets,four},view){
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if(!width || !height) return [];
   const ratio = Math.min(devicePixelRatio || 1,3);
@@ -424,17 +424,24 @@ function draw(canvas,{parts,pole,targets},view){
     ctx.fillText(part.text,x,y);
   }
   const hits=[];
+  // Keep labels readable at normal zoom, with room between the six arms on four circuits.
+  const buttonRadius = four ? clamp(scale*3.3,9,14) : 14;
+  ctx.font = 'bold '+Math.round(buttonRadius*1.05)+'px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for(const target of targets){
     const points=target.points.map(project);
-    for(const [x,y] of points) hits.push({x,y,level:target.level});
+    points.forEach(([x,y],i)=>hits.push({x,y,level:target.level,button:i===0}));
     const [x,y]=points[0];
     ctx.beginPath();
-    ctx.arc(x,y,4.5,0,Math.PI*2);
+    ctx.arc(x,y,buttonRadius,0,Math.PI*2);
     ctx.fillStyle=target.count ? '#008859' : '#d63233';
     ctx.fill();
-    ctx.lineWidth=1.5;
+    ctx.lineWidth=2;
     ctx.strokeStyle='#fff';
     ctx.stroke();
+    ctx.fillStyle='#fff';
+    ctx.fillText('상중하'[target.level],x,y+.5);
   }
   return hits;
 }
@@ -552,9 +559,10 @@ function mount(onString){
     tap=null;
     const bounds=canvas.getBoundingClientRect();
     const x=event.clientX-bounds.left, y=event.clientY-bounds.top;
-    let nearest=22, level;
+    // Resolve overlapping tap regions in favour of the closest labeled button.
+    let nearest=28, level;
     for(const point of hits){
-      const distance=Math.hypot(x-point.x,y-point.y);
+      const distance=Math.hypot(x-point.x,y-point.y)+(point.button?0:6);
       if(distance<nearest){
         nearest=distance;
         level=point.level;

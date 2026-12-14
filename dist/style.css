@@ -189,3 +189,14 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 .pinFrame:has(.frontView:not([hidden])) .pinButton {
   justify-self:stretch; justify-content:center; padding:0 3px; min-height:42px;
 }
+
+/* Keep the enlarged level markers clear of equipment controls on narrow phones. */
+@media (max-width: 365px) {
+  .pinFrame .pinLayer:not([hidden]) {
+    position:static; grid-template-columns:repeat(auto-fit,minmax(94px,1fr));
+    padding:6px; gap:5px;
+  }
+  .pinFrame .pinLayer .pinButton {
+    justify-self:stretch; justify-content:center; padding:0 3px; min-height:44px;
+  }
+}

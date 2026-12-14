@@ -414,6 +414,7 @@ if(arresters.length){
   if(!['left','right'].includes(oneSide))text(320,y+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
 }
 if(showTargets){
+  const buttonRadius=fourCircuits ? 19 : 27;
   armLevels.forEach(([y,width],index)=>{
     if(highlighted && highlighted!==(index<3?'upper':'lower')) return;
     const level=index%3;
@@ -424,8 +425,9 @@ if(showTargets){
       const reach=s.insulatorType==='내장'?sign*length:0;
       const endX=tip+reach;
       const endY=y+(s.insulatorType==='현수'?length:0);
-      x+='<g data-level="'+level+'" style="cursor:pointer"><path d="M'+(tip-reach)+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="42" stroke-linecap="round"/>';
-      x+='<circle cx="'+tip+'" cy="'+y+'" r="9" fill="'+color+'" stroke="white" stroke-width="3"/></g>';
+      x+='<g data-level="'+level+'" style="cursor:pointer"><path d="M'+(tip-reach)+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="56" vector-effect="non-scaling-stroke" stroke-linecap="round"/>';
+      x+='<circle cx="'+tip+'" cy="'+y+'" r="'+buttonRadius+'" fill="'+color+'" stroke="white" stroke-width="4"/>';
+      x+='<text x="'+tip+'" y="'+y+'" text-anchor="middle" dy=".35em" fill="white" font-size="'+(buttonRadius+2)+'" font-weight="bold" style="stroke:none" pointer-events="none">'+'상중하'[level]+'</text></g>';
     }
   });
 }
@@ -444,7 +446,19 @@ function mount(el,{interactive=false,onString}={}){
     const front = el.querySelector('svg:not([data-kind])');
     front.onclick=event=>{
       const target=event.target.closest('[data-level]');
-      if(target) onString?.(Number(target.dataset.level));
+      if(!target) return;
+      // A wide invisible touch area can overlap the next row on a small phone.
+      // Compare in screen pixels so the nearest label wins regardless of SVG scale.
+      let nearest=Infinity, chosen=target;
+      for(const group of front.querySelectorAll('[data-level]')){
+        const box=group.querySelector('circle').getBoundingClientRect();
+        const distance=Math.hypot(event.clientX-box.left-box.width/2,event.clientY-box.top-box.height/2);
+        if(distance<nearest && distance<=Math.max(28,box.width/2)){
+          nearest=distance;
+          chosen=group;
+        }
+      }
+      onString?.(Number(chosen.dataset.level));
     };
     if(viewer){
       front.replaceWith(viewer.element);
