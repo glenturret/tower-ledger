@@ -39,12 +39,12 @@ function buildTower(state,activePair){
   const four = state.towerCircuitCount===4;
   const pole = root.LedgerModel.poleType(state.towerType);
   const flanged = pole==='강관주';
-  const profile = root.LedgerModel.steelPoleProfile;
+  const {steelPoleProfile,tubularPoleProfile} = root.LedgerModel;
+  const profile = flanged ? steelPoleProfile : tubularPoleProfile;
   const arms = four ? [[38,20],[47,22],[56,20],[67,19],[76,21],[85,19]]
-                    : flanged ? profile.arms : [[48,20],[66,23],[84,20]];
+                    : pole ? profile.arms : [[48,20],[66,23],[84,20]];
   function radius(y){
-    if(flanged) return profile.radius(y);
-    if(pole) return 3.3-.024*y;
+    if(pole) return profile.radius(y);
     return y<arms[0][0] ? 12-(y-2)*8/(arms[0][0]-2) : 4-(y-arms[0][0])*.025;
   }
   function shaft(bottom,top,baseRadius,topRadius,colors){
@@ -79,6 +79,8 @@ function buildTower(state,activePair){
         shaft(y-.55,y+.55,width,width,steel);
         shaft(y+.55,y+1.2,width,radius(y),steel);
       }
+    }else{
+      shaft(98.5,99,1.7,1.7,steel);
     }
   }else{
     const levels = four ? [2,14,24,32,38] : [2,15,26,35,42,48];
@@ -131,7 +133,7 @@ function buildTower(state,activePair){
     }
   }
   function insulators(x,y){
-    if(profile.showExample(state)){
+    if(steelPoleProfile.showExample(state)){
       for(let i=1;i<=4;i++){
         const level = y-1.6*i;
         beam([x,level+.4,0],[x,level-.4,0],i===4 ? 1.3 : .72,steel);
@@ -174,16 +176,25 @@ function buildTower(state,activePair){
       const root = radius(y);
       const tip = sign*span;
       if(pole){
-        const base = sign*(flanged ? root+.2 : root*.8);
-        const low = y-(flanged ? .5 : 2);
-        const high = y+(flanged ? 1.25 : .5);
-        const end = y+(flanged ? .7 : 1);
-        if(flanged) beam([base,low-.2,0],[base,high+.25,0],1.15,steel);
-        for(const depth of sides){
-          face([[base,low,depth],[tip,y,depth*.45],[tip,end,depth*.45],
-                [base,high,depth]],paint(y)[depth>0?1:0]);
+        // Each cross section gives the distance from the shaft, bottom, top and half-depth.
+        const sections = flanged
+          ? [[root+.2,y-.5,y+1.25,1],[span,y,y+.7,.45]]
+          : [[root*.85,y-profile.rise,y-profile.rise+1.35,.85],
+             [span-profile.tipLength,y,y+.8,.5],[span,y,y+.8,.5]];
+        if(flanged) beam([sign*(root+.2),y-.7,0],[sign*(root+.2),y+1.5,0],1.15,steel);
+        for(let i=1;i<sections.length;i++){
+          const [a,low,high,depth] = sections[i-1];
+          const [b,bottom,top,endDepth] = sections[i];
+          const start = sign*a, end = sign*b;
+          for(const side of sides){
+            face([[start,low,side*depth],[end,bottom,side*endDepth],
+                  [end,top,side*endDepth],[start,high,side*depth]],paint(y)[side>0?1:0]);
+          }
+          face([[start,high,-depth],[end,top,-endDepth],[end,top,endDepth],[start,high,depth]],paint(y)[2]);
         }
-        face([[base,high,-1],[tip,end,-.45],[tip,end,.45],[base,high,1]],paint(y)[2]);
+        if(!flanged && !state.insulatorType){
+          beam([tip-sign*1.8,y-.85,0],[tip-sign*.45,y-.85,0],.85,steel);
+        }
       }else{
         // Front and back trusses narrow to the conductor attachment.
         function joint(t,depth,upper){

@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {poleType,steelPoleProfile} = root.LedgerModel || require('./model.js');
+const {poleType,tubularPoleProfile,steelPoleProfile} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -61,9 +61,10 @@ x=x.replace('#3d5971','#b4cddd').replace('#8096a7','#e8eff1').replace('#486777',
 x+='<g fill="#fff" opacity=".18"><ellipse cx="100" cy="105" rx="112" ry="25"/><ellipse cx="521" cy="167" rx="135" ry="19"/></g>';
 const pole=poleType(s.towerType);
 const flanged=pole==='강관주';
+const profile=flanged ? steelPoleProfile : tubularPoleProfile;
 const poleScale=4.08;
 const poleY=height=>501-height*poleScale;
-const poleRadius=y=>steelPoleProfile.radius((501-y)/poleScale)*poleScale;
+const poleRadius=y=>profile.radius((501-y)/poleScale)*poleScale;
 const aviation=s.towerPaintColor==='항공도장';
 let paintingSteel=false;
 if(aviation){
@@ -122,8 +123,8 @@ if(pole){
     segment([320-r1,top],[320-r2,bottom],'#4c6372',1.4);
     segment([320+r1,top],[320+r2,bottom],'#4c6372',1.4);
   }
+  shaft(93,501,poleRadius(93),poleRadius(501));
   if(flanged){
-    shaft(93,501,poleRadius(93),poleRadius(501));
     for(const height of steelPoleProfile.joints){
       const y=poleY(height), r=poleRadius(y);
       for(const sign of [-1,1]){
@@ -133,8 +134,9 @@ if(pole){
       segment([316-r,y],[324+r,y],'#354e5c',4);
     }
   }else{
-    shaft(93,501,5,19);
-    segment([318,93],[311,501],'#ffffff88',2);
+    segment([313,93],[327,93],'#405e6b',3);
+    segment([319,113],[316,501],'#ffffffaa',1.5);
+    segment([325,342],[328,501],'#526773',1);
   }
   segment([296,501],[344,501],'#485e69',6);
   if(s.groundWires?.count===2) path('M268 93 L320 115 L372 93',fill,7);
@@ -177,7 +179,7 @@ if(pole){
 }
 const fourCircuits=s.towerCircuitCount===4;
 const armLevels=fourCircuits ? [[153,100],[199,108],[245,117],[300,137],[346,146],[392,155]]
-  : flanged ? steelPoleProfile.arms.map(([height,span])=>[poleY(height),span*poleScale]).reverse()
+  : pole ? profile.arms.map(([height,span])=>[poleY(height),span*poleScale]).reverse()
   : [[190,113],[267,133],[344,153]];
 const armDepth=fourCircuits?16:23;
 const highlighted=activePosition(s);
@@ -198,16 +200,20 @@ for(const [i,[y,width]] of armLevels.entries()){
   for(const side of [-1,1]){
     if(pole){
       const tip=320+side*width;
-      const base=y+10;
       const color=lit?'#ffd477':'url(#'+id+'-steel)';
       if(flanged){
         const start=320+side*(poleRadius(y)+1);
         face([[start,y-5],[tip,y-3],[tip,y],[start,y+2]],color);
         segment([start,y-6],[start,y+3],'#354e5c',4);
       }else{
-        face([[320,base-12],[tip,y-4],[tip,y],[320,base]],color);
+        const base=y+profile.rise*poleScale;
+        const start=320+side*poleRadius(base);
+        const bend=tip-side*profile.tipLength*poleScale;
+        const armColor=lit ? '#ffd477' : '#435e6e';
+        face([[start,base-5.5],[bend,y-3.3],[tip,y-3.3],[tip,y],[bend,y],[start,base]],armColor);
+        if(!s.insulatorType) segment([tip-side*7,y+3.5],[tip-side*2,y+3.5],'#405e6b',3.5);
       }
-      circle(tip,y,3,'#405e6b');
+      if(flanged) circle(tip,y,3,'#405e6b');
       continue;
     }
     const rootX=320+side*bodyHalfWidth(y);
@@ -271,7 +277,7 @@ const g=s.groundWires;const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[268
 for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?164:xx>320?476:320,81,pos+' '+type,c,22);}
 if(!g)text(320,62,'가공지선 미등록','#8ca0a8',20);
 const count=s.stringCount||0;
-const stringScale=fourCircuits || flanged ? .68 : 1;
+const stringScale=fourCircuits || pole ? .68 : 1;
 if(steelPoleProfile.showExample(s)){
   for(const [y,w] of armLevels){
     for(const side of [-1,1]){
