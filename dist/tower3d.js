@@ -9,6 +9,7 @@ const legs = [[-1,1,'A'],[-1,-1,'B'],[1,-1,'C'],[1,1,'D']];
 
 function buildTower(state,activePair){
   const parts = [];
+  const targets = [];
   const steel = ['#283f51','#60798a','#d6e4eb'];
   const eco = ['#343c24','#718153','#c3cd9e'];
   const orange = ['#94351e','#ed5827','#ffb179'];
@@ -226,6 +227,23 @@ function buildTower(state,activePair){
       }
       beam([tip,y,-.6],[tip,y,.6],.7,selected?gold:steel);
       insulators(tip,y);
+      if(!four || !activePair || selected){
+        // Arms are built from the bottom up, photo slots run from the top down.
+        const level=2-index%3;
+        const points=[[tip,y,0]];
+        if(state.insulatorType && state.stringCount){
+          const length=four ? 4.1 : 7;
+          for(let step=1;step<=4;step++){
+            const offset=step*length/4;
+            if(state.insulatorType==='내장'){
+              points.push([tip,y,offset],[tip,y,-offset]);
+            }else{
+              points.push([tip,y-offset,0]);
+            }
+          }
+        }
+        targets.push({level,points,count:state.insulatorPhotos?.[level]||0});
+      }
       if((!four && index===1) || (selected && index%3===1)){
         if(!state.circuitOneSide) return;
         label([tip,y+2.8,0],circuit,'#194d61');
@@ -267,12 +285,12 @@ function buildTower(state,activePair){
       beam([0,y+2,z],[0,y+3,z],1.9,intensity==='고광도'?white:orange);
     }
   }
-  return {parts,pole};
+  return {parts,pole,targets};
 }
 
-function draw(canvas,{parts,pole},view){
+function draw(canvas,{parts,pole,targets},view){
   const width = canvas.clientWidth, height = canvas.clientHeight;
-  if(!width || !height) return;
+  if(!width || !height) return [];
   const ratio = Math.min(devicePixelRatio || 1,3);
   const ctx = canvas.getContext('2d');
   if(canvas.width!==Math.round(width*ratio) || canvas.height!==Math.round(height*ratio)){
@@ -378,9 +396,23 @@ function draw(canvas,{parts,pole},view){
     ctx.fillStyle = part.color;
     ctx.fillText(part.text,x,y);
   }
+  const hits=[];
+  for(const target of targets){
+    const points=target.points.map(project);
+    for(const [x,y] of points) hits.push({x,y,level:target.level});
+    const [x,y]=points[0];
+    ctx.beginPath();
+    ctx.arc(x,y,4.5,0,Math.PI*2);
+    ctx.fillStyle=target.count ? '#008859' : '#d63233';
+    ctx.fill();
+    ctx.lineWidth=1.5;
+    ctx.strokeStyle='#fff';
+    ctx.stroke();
+  }
+  return hits;
 }
 
-function mount(){
+function mount(onString){
   const element = document.createElement('div');
   element.className = 'towerViewer';
   element.innerHTML = `
@@ -411,12 +443,13 @@ function mount(){
   const initial = {yaw:26,pitch:14,zoom:1,panX:0,panY:0,flat:false};
   const view = {...initial};
   let model;
+  let hits=[];
   let frame;
   function schedule(){
     if(frame || view.flat || !model) return;
     frame = requestAnimationFrame(()=>{
       frame = null;
-      draw(canvas,model,view);
+      hits=draw(canvas,model,view);
     });
   }
   new ResizeObserver(schedule).observe(canvas);
@@ -460,14 +493,17 @@ function mount(){
     if(action){ event.preventDefault(); action(); }
   };
   const touches = new Map();
+  let tap;
   canvas.onpointerdown = event=>{
     if(event.button!==0 || touches.size>=2) return;
+    tap=touches.size===0 ? event : null;
     canvas.setPointerCapture(event.pointerId);
     touches.set(event.pointerId,event);
   };
   canvas.onpointermove = event=>{
     const prev = touches.get(event.pointerId);
     if(!prev) return;
+    if(tap && Math.hypot(event.clientX-tap.clientX,event.clientY-tap.clientY)>7) tap=null;
     const dx = event.clientX-prev.clientX, dy = event.clientY-prev.clientY;
     touches.set(event.pointerId,event);
     if(touches.size===1){
@@ -479,7 +515,26 @@ function mount(){
     const distance = point=>Math.max(1,Math.hypot(point.clientX-other.clientX,point.clientY-other.clientY));
     zoom(distance(event)/distance(prev),dx/(2*canvas.clientWidth),dy/(2*canvas.clientHeight));
   };
-  canvas.onlostpointercapture = canvas.onpointerup = canvas.onpointercancel = event=>touches.delete(event.pointerId);
+  canvas.onlostpointercapture = canvas.onpointercancel = event=>{
+    touches.delete(event.pointerId);
+    tap=null;
+  };
+  canvas.onpointerup=event=>{
+    touches.delete(event.pointerId);
+    if(!tap || event.pointerId!==tap.pointerId) return;
+    tap=null;
+    const bounds=canvas.getBoundingClientRect();
+    const x=event.clientX-bounds.left, y=event.clientY-bounds.top;
+    let nearest=22, level;
+    for(const point of hits){
+      const distance=Math.hypot(x-point.x,y-point.y);
+      if(distance<nearest){
+        nearest=distance;
+        level=point.level;
+      }
+    }
+    if(level!==undefined) onString?.(level);
+  };
   return {
     element, setView,
     getView:()=>({...view}),

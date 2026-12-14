@@ -181,3 +181,11 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 }
 #strengthReference th { font-size:12px; color:#456358 }
 #strengthReference :is(th,td):first-child { width:38%; text-align:left; word-break:keep-all }
+
+.pinFrame:has(.frontView:not([hidden])) .pinLayer:not([hidden]) {
+  position:static; grid-template-columns:repeat(auto-fit,minmax(94px,1fr));
+  padding:6px; gap:5px;
+}
+.pinFrame:has(.frontView:not([hidden])) .pinButton {
+  justify-self:stretch; justify-content:center; padding:0 3px; min-height:42px;
+}

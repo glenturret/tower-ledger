@@ -52,7 +52,7 @@ function markerSpan(s,id){
   return svg+tower(73,64,1)+`<g fill="#24414a" font-size="21" text-anchor="middle"><text x="73" y="204">${previous}</text><text x="544" y="184">${end}</text></g>
     <text x="20" y="251" fill="#24414a" font-size="21">${caption}</text></svg>`;
 }
-function diagram(s,id='tower'){
+function diagram(s,id='tower',showTargets=false){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const installedLamp=intensity=>['고광도','중광도','저광도'].includes(intensity);
 let x='<svg viewBox="0 0 640 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="철탑 입체 개념도"><defs><linearGradient id="'+id+'-sky" x1="0" y1="0" x2="0" y2="100%"><stop stop-color="#3d5971"/><stop offset="1" stop-color="#8096a7"/></linearGradient><linearGradient id="'+id+'-steel"><stop stop-color="#486777"/><stop offset=".5" stop-color="#9eb6bf"/><stop offset="1" stop-color="#405e6b"/></linearGradient><linearGradient id="'+id+'-glass"><stop stop-color="#e5f3ed"/><stop offset=".45" stop-color="#72a99a"/><stop offset="1" stop-color="#366a61"/></linearGradient></defs><rect width="640" height="570" rx="20" fill="url(#'+id+'-sky)"/>';
@@ -390,19 +390,38 @@ if(arresters.length){
   }
   if(!['left','right'].includes(oneSide))text(320,y+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
 }
+if(showTargets){
+  armLevels.forEach(([y,width],index)=>{
+    if(highlighted && highlighted!==(index<3?'upper':'lower')) return;
+    const level=index%3;
+    const color=s.insulatorPhotos?.[level] ? '#008859' : '#d63233';
+    for(const sign of [-1,1]){
+      const tip=320+sign*width;
+      const length=s.insulatorType && count ? 48*stringScale : 0;
+      const endX=tip+(s.insulatorType==='내장'?sign*length:0);
+      const endY=y+(s.insulatorType==='현수'?length:0);
+      x+='<g data-level="'+level+'" style="cursor:pointer"><path d="M'+tip+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="42" stroke-linecap="round"/>';
+      x+='<circle cx="'+tip+'" cy="'+y+'" r="9" fill="'+color+'" stroke="white" stroke-width="3"/></g>';
+    }
+  });
+}
 x+='</svg>';return markerSpan(s,id)+x;
 }
-function mount(el,{interactive=false}={}){
-  const viewer = interactive ? root.Tower3D?.mount() : null;
+function mount(el,{interactive=false,onString}={}){
+  const viewer = interactive ? root.Tower3D?.mount(onString) : null;
   const id='elevation-'+(++seq);
   let lastState;
   return {update(s){
   const state=JSON.stringify(s);
   if(state===lastState)return;
   lastState=state;
-  el.innerHTML=diagram(s,id);
+  el.innerHTML=diagram(s,id,!!onString);
   if(interactive){
     const front = el.querySelector('svg:not([data-kind])');
+    front.onclick=event=>{
+      const target=event.target.closest('[data-level]');
+      if(target) onString?.(Number(target.dataset.level));
+    };
     if(viewer){
       front.replaceWith(viewer.element);
       viewer.update(s,activePosition(s),front);

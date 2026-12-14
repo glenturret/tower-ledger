@@ -43,3 +43,13 @@ assert.equal(M.validStrings({insulatorType:'현수',stringCount:3}),false);
 assert.equal(M.validStrings({...base,stringArrangement:'V'}),false);
 assert.equal(M.stringLabel({insulatorType:'현수',stringCount:2}),'2련');
 console.log('PASS V suspension, triple tension, legacy parallel strings and backup validation');
+
+const levels=['upper','middle','lower'];
+const slots=levels.flatMap(level=>[level+'Supply',level+'Load']);
+const allLevels={...positioned,photos:slots.map(()=>positioned.photos[0]),photoPositions:slots,photoAppliedAt:slots.map(()=>base.createdAt)};
+const [saved]=M.validate({format:'tower-ledger',version:5,records:[allLevels]});
+assert.deepEqual(saved.photoPositions,slots);
+const clickable=D.diagram({...base,insulatorPhotos:[1,0,2]},'test',true);
+for(const i of [0,1,2])assert.equal(clickable.split('data-level="'+i+'"').length-1,2);
+assert(!D.diagram(base).includes('data-level='));
+console.log('PASS insulator photo levels, six backup positions and front-view targets');
