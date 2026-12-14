@@ -142,6 +142,6 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
   width:100%; min-width:0; height:46px; padding:8px; margin:6px 0;
 }
 #towerFields #towerType { grid-column:1/-1; margin-top:0 }
-@media (max-width:350px) {
+@media (max-width:440px) {
   #towerFields .equipmentGrid { grid-template-columns:1fr }
 }

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=84,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=85,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const mainScene=TowerScene.mount($('mainScene'),{interactive:true}),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
@@ -297,7 +297,7 @@ function updateTypeField(){
   $('towerType').disabled = !custom || $('towerTypeChoice').disabled;
 }
 function fillTowerType(value=''){
-  const preset = M.poleType(value);
+  const preset = M.poleType(value)===value ? value : '';
   $('towerTypeChoice').value = preset;
   $('towerType').value = preset ? '' : value;
   updateTypeField();

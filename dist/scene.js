@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {poleType} = root.LedgerModel || require('./model.js');
+const {poleType,steelPoleProfile} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -61,6 +61,9 @@ x=x.replace('#3d5971','#b4cddd').replace('#8096a7','#e8eff1').replace('#486777',
 x+='<g fill="#fff" opacity=".18"><ellipse cx="100" cy="105" rx="112" ry="25"/><ellipse cx="521" cy="167" rx="135" ry="19"/></g>';
 const pole=poleType(s.towerType);
 const flanged=pole==='강관주';
+const poleScale=4.08;
+const poleY=height=>501-height*poleScale;
+const poleRadius=y=>steelPoleProfile.radius((501-y)/poleScale)*poleScale;
 const aviation=s.towerPaintColor==='항공도장';
 let paintingSteel=false;
 if(aviation){
@@ -120,11 +123,14 @@ if(pole){
     segment([320+r1,top],[320+r2,bottom],'#4c6372',1.4);
   }
   if(flanged){
-    for(let i=0;i<4;i++){
-      const y=93+i*102;
-      const r=7+i*3;
-      shaft(y,y+102,r,r);
-      if(i) segment([315-r,y],[325+r,y],'#485e69',6);
+    shaft(93,501,poleRadius(93),poleRadius(501));
+    for(const height of steelPoleProfile.joints){
+      const y=poleY(height), r=poleRadius(y);
+      for(const sign of [-1,1]){
+        const edge=320+sign*r;
+        face([[edge,y-6],[edge+sign*5,y],[edge,y+6]],'#465e6c');
+      }
+      segment([316-r,y],[324+r,y],'#354e5c',4);
     }
   }else{
     shaft(93,501,5,19);
@@ -170,7 +176,9 @@ if(pole){
   for(let y=158;y<502;y+=9)path('M317 '+y+' H322','#d6e2e7',1.1);
 }
 const fourCircuits=s.towerCircuitCount===4;
-const armLevels=fourCircuits?[[153,100],[199,108],[245,117],[300,137],[346,146],[392,155]]:[[190,113],[267,133],[344,153]];
+const armLevels=fourCircuits ? [[153,100],[199,108],[245,117],[300,137],[346,146],[392,155]]
+  : flanged ? steelPoleProfile.arms.map(([height,span])=>[poleY(height),span*poleScale]).reverse()
+  : [[190,113],[267,133],[344,153]];
 const armDepth=fourCircuits?16:23;
 const highlighted=activePosition(s);
 if(highlighted){
@@ -190,10 +198,15 @@ for(const [i,[y,width]] of armLevels.entries()){
   for(const side of [-1,1]){
     if(pole){
       const tip=320+side*width;
-      const base=y+(flanged?0:10);
+      const base=y+10;
       const color=lit?'#ffd477':'url(#'+id+'-steel)';
-      face([[320,base-12],[tip,y-4],[tip,y],[320,base]],color);
-      if(flanged) segment([320,y-27],[320+side*width*.75,y-5],color,3);
+      if(flanged){
+        const start=320+side*(poleRadius(y)+1);
+        face([[start,y-5],[tip,y-3],[tip,y],[start,y+2]],color);
+        segment([start,y-6],[start,y+3],'#354e5c',4);
+      }else{
+        face([[320,base-12],[tip,y-4],[tip,y],[320,base]],color);
+      }
       circle(tip,y,3,'#405e6b');
       continue;
     }
@@ -258,7 +271,16 @@ const g=s.groundWires;const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[268
 for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?164:xx>320?476:320,81,pos+' '+type,c,22);}
 if(!g)text(320,62,'가공지선 미등록','#8ca0a8',20);
 const count=s.stringCount||0;
-const stringScale=fourCircuits?.68:1;
+const stringScale=fourCircuits || flanged ? .68 : 1;
+if(steelPoleProfile.showExample(s)){
+  for(const [y,w] of armLevels){
+    for(const side of [-1,1]){
+      const xx=320+side*w;
+      x+='<path d="M'+xx+' '+(y+4)+' v23" stroke="#516b79" stroke-width="3.5" stroke-dasharray="4 4"/>';
+      circle(xx,y+28,3.5,'#516b79');
+    }
+  }
+}
 if(s.insulatorType&&count){for(const [y,w] of armLevels)for(const side of [-1,1]){const xx=320+side*w;for(let n=0;n<count;n++){const offset=count===2?(n?7:-7):0;const horizontal=s.insulatorType==='내장';const cx=xx+(horizontal?side*24*stringScale:offset),cy=y+(horizontal?offset:25*stringScale);x+='<g data-kind="insulator-string" transform="translate('+cx+' '+cy+') rotate('+(horizontal?90:0)+') scale('+stringScale+')">';path('M0 -24 V24','#58777c',2.5);for(let j=-18;j<=18;j+=6)x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#4f8579" stroke-width=".8"/>';x+='</g>';}
 const ex=xx+(s.insulatorType==='내장'?side*49*stringScale:0),ey=y+(s.insulatorType==='현수'?51*stringScale:0);circle(ex,ey,4,'#45616d');
 // Bundled phase conductors recede toward the edge with a natural sag.
@@ -302,7 +324,7 @@ if(s.lampUnits){
 }
 const oneSide=s.circuitOneSide;
 if(['left','right'].includes(oneSide)&&(!fourCircuits||highlighted)){
-  const y=fourCircuits?(highlighted==='upper'?199:346):267;
+  const y=fourCircuits?(highlighted==='upper'?199:346):armLevels[1][0];
   for(const [side,cx] of [['left',105],['right',548]]){
     const number=side===oneSide?1:2;
     const sideLabel=side==='left'?'좌측':'우측';
@@ -314,7 +336,7 @@ if(['left','right'].includes(oneSide)&&(!fourCircuits||highlighted)){
 }
 const arresters=Array.isArray(s.arresterCircuits)?s.arresterCircuits.filter(value=>['#1','#2'].includes(value)):[];
 if(arresters.length){
-  const y=fourCircuits?(highlighted==='upper'?199:highlighted==='lower'?346:267):267;
+  const y=fourCircuits?(highlighted==='upper'?199:highlighted==='lower'?346:267):armLevels[1][0];
   for(const circuit of arresters){
     const number=Number(circuit.slice(1));
     const side=['left','right'].includes(oneSide)?(number===1?oneSide:oneSide==='left'?'right':'left'):(number===1?'left':'right');
@@ -351,6 +373,12 @@ function mount(el,{interactive=false}={}){
       front.replaceWith(frame);
       frame.append(front);
     }
+  }
+  if(steelPoleProfile.showExample(s)){
+    const hint=document.createElement('p');
+    hint.className='caption';
+    hint.textContent='완금 끝 점선은 애자련 예시입니다. 애자련을 등록하면 입력한 형태와 수량이 표시됩니다.';
+    el.append(hint);
   }
   if(s.towerCircuitCount===4){
     const layout=document.createElement('div');

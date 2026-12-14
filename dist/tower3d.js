@@ -37,12 +37,13 @@ function buildTower(state,activePair){
   }
 
   const four = state.towerCircuitCount===4;
-  const arms = four ? [[38,20],[47,22],[56,20],[67,19],[76,21],[85,19]]
-                    : [[48,20],[66,23],[84,20]];
   const pole = root.LedgerModel.poleType(state.towerType);
   const flanged = pole==='강관주';
+  const profile = root.LedgerModel.steelPoleProfile;
+  const arms = four ? [[38,20],[47,22],[56,20],[67,19],[76,21],[85,19]]
+                    : flanged ? profile.arms : [[48,20],[66,23],[84,20]];
   function radius(y){
-    if(flanged) return 3.1-Math.floor(y/25)*.62;
+    if(flanged) return profile.radius(y);
     if(pole) return 3.3-.024*y;
     return y<arms[0][0] ? 12-(y-2)*8/(arms[0][0]-2) : 4-(y-arms[0][0])*.025;
   }
@@ -65,17 +66,18 @@ function buildTower(state,activePair){
   if(pole){
     shaft(0,2.4,5,4.6,['#73868b','#a4b3b6','#d8dfde']);
     shaft(2.4,3,4,4,steel);
-    // Keep sections short for depth sorting and split at each steel joint.
+    // Keep sections short for depth sorting.
     for(let y=3;y<99;){
-      const top = Math.min(y+5,Math.ceil((y+1)/25)*25,99);
-      shaft(y,top,radius(y),flanged ? radius(y) : radius(top),paint(y));
+      const top = Math.min(y+5,99);
+      shaft(y,top,radius(y),radius(top),paint(y));
       y = top;
     }
     if(flanged){
-      for(const y of [25,50,75]){
-        const width = radius(y-1)+.85;
+      for(const y of profile.joints){
+        const width = radius(y)+.95;
+        shaft(y-1.2,y-.55,radius(y),width,steel);
         shaft(y-.55,y+.55,width,width,steel);
-        shaft(y+.55,y+.8,width,radius(y),paint(y));
+        shaft(y+.55,y+1.2,width,radius(y),steel);
       }
     }
   }else{
@@ -129,6 +131,13 @@ function buildTower(state,activePair){
     }
   }
   function insulators(x,y){
+    if(profile.showExample(state)){
+      for(let i=1;i<=4;i++){
+        const level = y-1.6*i;
+        beam([x,level+.4,0],[x,level-.4,0],i===4 ? 1.3 : .72,steel);
+      }
+      return;
+    }
     if(!state.insulatorType || !state.stringCount) return;
     const length = four?4.1:7;
     const tension = state.insulatorType==='내장';
@@ -165,14 +174,16 @@ function buildTower(state,activePair){
       const root = radius(y);
       const tip = sign*span;
       if(pole){
-        const base = sign*root*.8;
-        const rise = flanged ? 0 : 2;
+        const base = sign*(flanged ? root+.2 : root*.8);
+        const low = y-(flanged ? .5 : 2);
+        const high = y+(flanged ? 1.25 : .5);
+        const end = y+(flanged ? .7 : 1);
+        if(flanged) beam([base,low-.2,0],[base,high+.25,0],1.15,steel);
         for(const depth of sides){
-          face([[base,y-rise,depth],[tip,y,depth*.45],[tip,y+1,depth*.45],
-                [base,y+2.5-rise,depth]],paint(y)[depth>0?1:0]);
+          face([[base,low,depth],[tip,y,depth*.45],[tip,end,depth*.45],
+                [base,high,depth]],paint(y)[depth>0?1:0]);
         }
-        face([[base,y+2.5-rise,-1],[tip,y+1,-.45],[tip,y+1,.45],[base,y+2.5-rise,1]],paint(y)[2]);
-        if(flanged) beam([base,y+height,0],[tip*.76,y+1,0],.48);
+        face([[base,high,-1],[tip,end,-.45],[tip,end,.45],[base,high,1]],paint(y)[2]);
       }else{
         // Front and back trusses narrow to the conductor attachment.
         function joint(t,depth,upper){
