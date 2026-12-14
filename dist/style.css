@@ -164,7 +164,5 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 #stringOptions i::after { right:1px }
 #stringOptions [value="2"] + span i::before { left:6px }
 #stringOptions [value="2"] + span i::after { right:6px }
-#stringOptions [value="V"] + span i::before { transform:translateX(1.5px) rotate(-37deg) }
-#stringOptions [value="V"] + span i::after { transform:translateX(-1.5px) rotate(37deg) }
 #insulatorFields .equipmentGrid label { display:block; margin:0 }
 #insulatorFields .equipmentGrid :is(select,input) { width:100%; height:46px; padding:8px; margin:6px 0 }
