@@ -53,3 +53,17 @@ const clickable=D.diagram({...base,insulatorPhotos:[1,0,2]},'test',true);
 for(const i of [0,1,2])assert.equal(clickable.split('data-level="'+i+'"').length-1,2);
 assert(!D.diagram(base).includes('data-level='));
 console.log('PASS insulator photo levels, six backup positions and front-view targets');
+
+for(const towerCircuitCount of [2,4]){
+  for(const insulatorType of ['현수','내장']){
+    const svg=D.diagram({towerCircuitCount,insulatorType,stringCount:2},'photo',true);
+    const arms=3*towerCircuitCount;
+    assert.equal(svg.match(/data-level="/g).length,arms);
+    const jumpers=insulatorType==='내장'?arms:0;
+    assert.equal((svg.match(/data-kind="jumper"/g)||[]).length,jumpers);
+    const mirrors=[...svg.matchAll(/<use href="#([^"]+)"/g)];
+    assert.equal(mirrors.length,jumpers);
+    for(const [,id] of mirrors)assert(svg.includes('id="'+id+'"'));
+  }
+}
+console.log('PASS tension jumpers and mirrored strings, one photo target per attachment');

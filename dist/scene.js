@@ -55,7 +55,7 @@ function markerSpan(s,id){
 function diagram(s,id='tower',showTargets=false){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const installedLamp=intensity=>['고광도','중광도','저광도'].includes(intensity);
-let x='<svg viewBox="0 0 640 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="철탑 입체 개념도"><defs><linearGradient id="'+id+'-sky" x1="0" y1="0" x2="0" y2="100%"><stop stop-color="#3d5971"/><stop offset="1" stop-color="#8096a7"/></linearGradient><linearGradient id="'+id+'-steel"><stop stop-color="#486777"/><stop offset=".5" stop-color="#9eb6bf"/><stop offset="1" stop-color="#405e6b"/></linearGradient><linearGradient id="'+id+'-glass"><stop stop-color="#e5f3ed"/><stop offset=".45" stop-color="#72a99a"/><stop offset="1" stop-color="#366a61"/></linearGradient></defs><rect width="640" height="570" rx="20" fill="url(#'+id+'-sky)"/>';
+let x='<svg viewBox="0 0 640 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="철탑 입체 개념도"><defs><linearGradient id="'+id+'-sky" x1="0" y1="0" x2="0" y2="100%"><stop stop-color="#3d5971"/><stop offset="1" stop-color="#8096a7"/></linearGradient><linearGradient id="'+id+'-steel"><stop stop-color="#486777"/><stop offset=".5" stop-color="#9eb6bf"/><stop offset="1" stop-color="#405e6b"/></linearGradient><linearGradient id="'+id+'-glass"><stop stop-color="#619a9b"/><stop offset=".45" stop-color="#245964"/><stop offset="1" stop-color="#123c49"/></linearGradient></defs><rect width="640" height="570" rx="20" fill="url(#'+id+'-sky)"/>';
 // Soft daylight and galvanized steel retain contrast at phone sizes.
 x=x.replace('#3d5971','#b4cddd').replace('#8096a7','#e8eff1').replace('#486777','#526773').replace('#9eb6bf','#eef4f6').replace('#405e6b','#718894');
 x+='<g fill="#fff" opacity=".18"><ellipse cx="100" cy="105" rx="112" ry="25"/><ellipse cx="521" cy="167" rx="135" ry="19"/></g>';
@@ -180,7 +180,7 @@ if(pole){
 const fourCircuits=s.towerCircuitCount===4;
 const armLevels=fourCircuits ? [[153,100],[199,108],[245,117],[300,137],[346,146],[392,155]]
   : pole ? profile.arms.map(([height,span])=>[poleY(height),span*poleScale]).reverse()
-  : [[190,113],[267,133],[344,153]];
+  : [[190,113],[267,142],[344,129]];
 const armDepth=fourCircuits?16:23;
 const highlighted=activePosition(s);
 if(highlighted){
@@ -257,24 +257,35 @@ if(fourCircuits){
   }
 }
 text(517,115,s.towerCircuitCount?s.towerCircuitCount+'회선':'2회선 예시','#263f50',19);
+const g=s.groundWires;
+const groundSpan=pole?52:armLevels[0][1];
 if(!pole){
   paintingSteel=true;
-  path('M280 163 L268 93 L305 145 M360 163 L372 93 L335 145','#7897a4',4);
-  for(const side of [-1,1]){
-    const tip=side<0?268:372,base=side<0?280:360;
-    path('M'+tip+' 93 L'+(tip+side*12)+' 106 L'+base+' 163','#647e8b',2);
-    for(let n=0;n<4;n++){
-      const y=111+n*11,xx=tip+(base-tip)*(y-93)/70;
-      path('M'+(xx-5)+' '+y+' l10 7 M'+(xx+5)+' '+y+' l-10 7','#9fb3bd',1.4);
+  if(g?.count===1){
+    path('M305 145 L320 93 L335 145 M312 120 H328','#567385',3);
+  }else{
+    path('M312 111 V93 H328 V111 M312 93 L328 111 M328 93 L312 111','#567385',3);
+    for(const side of [-1,1]){
+      const tip=[320+side*groundSpan,93];
+      const top=[320+side*8,93];
+      const base=[320+side*15,145];
+      segment(top,tip,'#425f70',3.5);
+      segment(base,tip,'#526e7c',3);
+      const joint=(i,upper)=>{
+        const a=upper?top:base;
+        return a.map((v,k)=>v+(tip[k]-v)*i/5);
+      };
+      for(let i=0;i<5;i++){
+        segment(joint(i,true),joint(i,false),'#6b8794',1.5);
+        segment(joint(i,i%2),joint(i+1,!(i%2)),'#587581',2);
+      }
     }
-    paintingSteel=false;
-    foundation(front(levels[0],side));
-    paintingSteel=true;
   }
   paintingSteel=false;
+  for(const side of [-1,1])foundation(front(levels[0],side));
 }
-const g=s.groundWires;const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[268,g.left,'좌'],[372,g.right,'우']]):[];
-for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?164:xx>320?476:320,81,pos+' '+type,c,22);}
+const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[320-groundSpan,g.left,'좌'],[320+groundSpan,g.right,'우']]):[];
+for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?xx-74:xx>320?xx+74:320,76,pos+' '+type,c,22);}
 if(!g)text(320,62,'가공지선 미등록','#8ca0a8',20);
 const count=s.stringCount||0;
 const stringScale=fourCircuits || pole ? .68 : 1;
@@ -299,6 +310,8 @@ if(s.insulatorType && count){
       const xx=320+side*w;
       const ex=horizontal ? xx+side*length : xx;
       const ey=horizontal ? y : y+drop;
+      const stringId=id+'-arm-'+y+'-'+(side<0?'left':'right');
+      if(horizontal)x+='<g id="'+stringId+'">';
       for(let n=0;n<count;n++){
         const offset=(n-(count-1)/2)*18*stringScale;
         const direction=n===0 ? -1 : 1;
@@ -313,11 +326,21 @@ if(s.insulatorType && count){
         x+='<g data-kind="insulator-string" transform="translate('+point(center)+') rotate('+rotation+') scale('+stringScale+')">';
         path('M0 -24 V24','#58777c',2.5);
         for(let j=-18;j<=18;j+=6){
-          x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#4f8579" stroke-width=".8"/>';
+          x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#234e54" stroke-width=".8"/>';
         }
         x+='</g>';
       }
       circle(ex,ey,4,'#45616d');
+      if(horizontal){
+        // Mirror the strings about the attachment, with the jumper below both ends.
+        x+='</g><use href="#'+stringId+'" transform="translate('+(2*xx)+' 0) scale(-1 1)"/>';
+        x+='<g data-kind="jumper">';
+        for(const offset of [-2,2]){
+          const low=y+length*.86+offset;
+          path('M'+(xx-length)+' '+y+' C'+(xx-length)+' '+low+' '+(xx+length)+' '+low+' '+(xx+length)+' '+y,'#385867',1.8);
+        }
+        x+='</g>';
+      }
       for(const offset of [-2,2]){
         path('M'+ex+' '+(ey+offset)+' Q'+(ex+side*60)+' '+(ey+30+offset)+' '+(side<0?0:640)+' '+(ey+13+offset),'#637e8d',1.1);
       }
@@ -398,9 +421,10 @@ if(showTargets){
     for(const sign of [-1,1]){
       const tip=320+sign*width;
       const length=s.insulatorType && count ? 48*stringScale : 0;
-      const endX=tip+(s.insulatorType==='내장'?sign*length:0);
+      const reach=s.insulatorType==='내장'?sign*length:0;
+      const endX=tip+reach;
       const endY=y+(s.insulatorType==='현수'?length:0);
-      x+='<g data-level="'+level+'" style="cursor:pointer"><path d="M'+tip+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="42" stroke-linecap="round"/>';
+      x+='<g data-level="'+level+'" style="cursor:pointer"><path d="M'+(tip-reach)+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="42" stroke-linecap="round"/>';
       x+='<circle cx="'+tip+'" cy="'+y+'" r="9" fill="'+color+'" stroke="white" stroke-width="3"/></g>';
     }
   });

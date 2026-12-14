@@ -14,7 +14,7 @@ function buildTower(state,activePair){
   const eco = ['#343c24','#718153','#c3cd9e'];
   const orange = ['#94351e','#ed5827','#ffb179'];
   const white = ['#8297a0','#f4f7f7','#fff'];
-  const glass = ['#14565b','#52b6ac','#d9fff9'];
+  const glass = ['#103f47','#438982','#a5dbce'];
   const gold = ['#9e4814','#f59923','#ffe9a5'];
   function paint(y){
     if(state.towerPaintColor==='친환경') return eco;
@@ -39,11 +39,14 @@ function buildTower(state,activePair){
 
   const four = state.towerCircuitCount===4;
   const pole = root.LedgerModel.poleType(state.towerType);
+  const ground = state.groundWires;
+  const single = ground?.count===1;
+  const crown = !pole && !single;
   const flanged = pole==='강관주';
   const {steelPoleProfile,tubularPoleProfile} = root.LedgerModel;
   const profile = flanged ? steelPoleProfile : tubularPoleProfile;
   const arms = four ? [[38,20],[47,22],[56,20],[67,19],[76,21],[85,19]]
-                    : pole ? profile.arms : [[48,20],[66,23],[84,20]];
+                    : pole ? profile.arms : [[48,20],[66,22],[84,17.5]];
   function radius(y){
     if(pole) return profile.radius(y);
     return y<arms[0][0] ? 12-(y-2)*8/(arms[0][0]-2) : 4-(y-arms[0][0])*.025;
@@ -90,6 +93,7 @@ function buildTower(state,activePair){
       levels.push(y+(four?4:5));
       if(!four && y<84) levels.push(y+11);
     }
+    if(crown) levels.push(96);
     const ring = y => legs.map(([x,z])=>[x*radius(y),y,z*radius(y)]);
     for(const [x,z,name] of legs){
       footing(12*x,12*z);
@@ -126,16 +130,22 @@ function buildTower(state,activePair){
   }
   function string(a,b,count,color,scale){
     beam(a,b,.32,steel);
-    const angle=Math.atan2(b[0]-a[0],a[1]-b[1]);
-    const dx=scale*Math.cos(angle), dy=scale*Math.sin(angle);
+    // Keep each glass disc perpendicular to its string as the camera rotates.
     for(let j=1;j<=count;j++){
-      const [x,y,z] = mix(a,b,j/(count+1));
-      beam([x-dx,y-dy,z],[x+dx,y+dy,z],.48*scale,color);
-      if(a[1]===b[1]) beam([x,y-scale,z],[x,y+scale,z],.45*scale,color);
-      else beam([x,y,z-scale],[x,y,z+scale],.45*scale,color);
+      const t=j/(count+1);
+      parts.push({points:[mix(a,b,t),mix(a,b,t+.01)],disc:scale,color});
     }
+    beam(a,mix(a,b,.06),.56,steel);
+    beam(mix(a,b,.94),b,.56,steel);
   }
-  function insulators(x,y){
+  const tension = state.insulatorType==='내장';
+  const vShape = state.stringArrangement==='V';
+  const length = four ? 4.1 : pole ? 7 : tension ? 11 : 8.6;
+  const drop = vShape ? length*.82 : length;
+  // The twin conductors are illustrative, independent of the recorded string count.
+  const spread = four ? .42 : .62;
+  const wire = ['#395362','#637c8a','#99b1bb'];
+  function insulators(x,y,points){
     if(steelPoleProfile.showExample(state)){
       for(let i=1;i<=4;i++){
         const level = y-1.6*i;
@@ -144,39 +154,43 @@ function buildTower(state,activePair){
       return;
     }
     if(!state.insulatorType || !state.stringCount) return;
-    const length = four?4.1:7;
-    const tension = state.insulatorType==='내장';
-    const vShape = state.stringArrangement==='V';
-    const drop = vShape ? length*.82 : length;
     const spacing = four ? 1.5 : 2;
+    const height = tension ? y : y-drop;
     for(const sign of sides){
+      const z = tension ? sign*length : 0;
       if(tension || sign===1){
+        const clamp = [x,height,z];
+        beam([x-spread,height,z],[x+spread,height,z],.55,steel);
         for(let i=0;i<state.stringCount;i++){
           const offset = (i-(state.stringCount-1)/2)*spacing;
-          let start, end;
-          if(tension){
-            start = [x,y+offset,0];
-            end = [x,y+offset,sign*length];
-          }else{
-            start = [x+(vShape ? (i===0?-1:1)*length*.62 : offset),y,0];
-            end = [vShape ? x : x+offset,y-drop,0];
-          }
-          string(start,end,four?6:9,glass,four ? .58 : .8);
+          const start = tension ? [x,y+offset,0] :
+            [x+(vShape ? (i===0?-1:1)*length*.62 : offset),y,0];
+          const end = tension ? [x,y+offset,z] : [vShape ? x : x+offset,height,0];
+          string(start,end,four ? 6 : pole ? 9 : tension ? 14 : 11,glass,four ? .57 : .8);
           if(offset){
             beam([x,y,0],start,.32,steel);
-            if(!vShape) beam(end,[x,tension?y:y-drop,end[2]],.32,steel);
+            if(!vShape) beam(end,clamp,.32,steel);
           }
+          // Use the actual endpoints for tapping either side, even at full zoom.
+          for(let j=0;j<=6;j++) points.push(mix(start,end,j/6));
         }
       }
-      cable(x,tension?y:y-drop,tension?sign*length:0,sign*37,steel);
+      for(const side of sides) cable(x+side*spread,height,z,sign*40,wire);
+      const spacerY = height-.0022*18**2;
+      beam([x-spread,spacerY,z+sign*18],[x+spread,spacerY,z+sign*18],.33,steel);
     }
     if(tension){
-      let previous = [x,y,-length];
-      for(let j=1;j<=12;j++){
-        const point = [x,y-length*.65*Math.sin(Math.PI*j/12),length*(j/6-1)];
-        beam(previous,point,.25,steel);
-        previous = point;
+      const sag = length*.77;
+      for(const side of sides){
+        const loop = angle => [x+side*spread,y-sag*Math.sin(angle),-length*Math.cos(angle)];
+        let previous = loop(0);
+        for(let j=1;j<=18;j++){
+          const point = loop(Math.PI*j/18);
+          beam(previous,point,.22,wire);
+          previous = point;
+        }
       }
+      beam([x-spread,y-sag,0],[x+spread,y-sag,0],.32,steel);
     }
   }
   for(const sign of sides){
@@ -226,22 +240,11 @@ function buildTower(state,activePair){
         }
       }
       beam([tip,y,-.6],[tip,y,.6],.7,selected?gold:steel);
-      insulators(tip,y);
+      const points=[[tip,y,0]];
+      insulators(tip,y,points);
       if(!four || !activePair || selected){
         // Arms are built from the bottom up, photo slots run from the top down.
         const level=2-index%3;
-        const points=[[tip,y,0]];
-        if(state.insulatorType && state.stringCount){
-          const length=four ? 4.1 : 7;
-          for(let step=1;step<=4;step++){
-            const offset=step*length/4;
-            if(state.insulatorType==='내장'){
-              points.push([tip,y,offset],[tip,y,-offset]);
-            }else{
-              points.push([tip,y-offset,0]);
-            }
-          }
-        }
         targets.push({level,points,count:state.insulatorPhotos?.[level]||0});
       }
       if((!four && index===1) || (selected && index%3===1)){
@@ -256,11 +259,22 @@ function buildTower(state,activePair){
         }
       }
     });
-    const ground = state.groundWires;
-    const single = ground?.count===1;
-    const tip = [single?0:sign*6,99,0];
+    const tip = crown ? [sign*arms.at(-1)[1],96,0] : [single?0:sign*6,99,0];
     if(pole){
       if(ground && !single) beam([0,96,0],tip,1.25);
+    }else if(crown){
+      // Inverted truss above the upper crossarm, one ground-wire seat per tip.
+      for(const depth of sides){
+        const top = [sign*radius(96),96,depth*radius(96)];
+        const base = [sign*radius(89),89,depth*radius(89)];
+        beam(top,tip,.5);
+        beam(base,tip,.46);
+        for(let i=0;i<5;i++){
+          const a = mix(top,tip,i/5), b = mix(base,tip,i/5);
+          beam(a,b,.21);
+          beam(i%2?a:b,mix(i%2?base:top,tip,(i+1)/5),.27);
+        }
+      }
     }else{
       for(const depth of sides){
         const base = [sign*radius(89),89,depth*radius(89)];
@@ -275,7 +289,7 @@ function buildTower(state,activePair){
     }
     if(ground && (!single || sign===1)){
       const color = (single?ground.single:ground[side])==='OPGW'?glass:steel;
-      for(const end of sides) cable(tip[0],99,0,end*40,color);
+      for(const end of sides) cable(tip[0],tip[1],0,end*40,color);
     }
     for(const [level,y] of [['upper',89],['lower',26]]){
       const intensity = state.lampUnits?.[level+(sign>0?'Supply':'Load')];
@@ -361,6 +375,19 @@ function draw(canvas,{parts,pole,targets},view){
   projected.sort((a,b)=>a.depth-b.depth);
   for(const {part,points,depth} of projected){
     if(part.text) continue;
+    if(part.disc){
+      const [[x,y,,factor],[u,v]] = points;
+      const radius = part.disc*factor;
+      const angle = Math.atan2(v-y,u-x);
+      ctx.beginPath();
+      ctx.ellipse(x,y,radius*.3,radius,angle,0,2*Math.PI);
+      ctx.fillStyle = part.color[0];
+      ctx.fill();
+      ctx.strokeStyle = part.color[1];
+      ctx.lineWidth = Math.max(.4,radius*.12);
+      ctx.stroke();
+      continue;
+    }
     path(points);
     if(!part.width){
       ctx.fillStyle = part.color;
