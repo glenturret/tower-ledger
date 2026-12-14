@@ -125,9 +125,11 @@ function buildTower(state,activePair){
   }
   function string(a,b,count,color,scale){
     beam(a,b,.32,steel);
+    const angle=Math.atan2(b[0]-a[0],a[1]-b[1]);
+    const dx=scale*Math.cos(angle), dy=scale*Math.sin(angle);
     for(let j=1;j<=count;j++){
       const [x,y,z] = mix(a,b,j/(count+1));
-      beam([x-scale,y,z],[x+scale,y,z],.48*scale,color);
+      beam([x-dx,y-dy,z],[x+dx,y+dy,z],.48*scale,color);
       if(a[1]===b[1]) beam([x,y-scale,z],[x,y+scale,z],.45*scale,color);
       else beam([x,y,z-scale],[x,y,z+scale],.45*scale,color);
     }
@@ -143,20 +145,29 @@ function buildTower(state,activePair){
     if(!state.insulatorType || !state.stringCount) return;
     const length = four?4.1:7;
     const tension = state.insulatorType==='내장';
-    const offsets = state.stringCount===2 ? [-.95,.95] : [0];
+    const vShape = state.stringArrangement==='V';
+    const drop = vShape ? length*.82 : length;
+    const spacing = four ? 1.5 : 2;
     for(const sign of sides){
       if(tension || sign===1){
-        for(const offset of offsets){
-          const start = [x+offset,y,0];
-          const end = tension ? [x+offset,y,sign*length] : [x+offset,y-length,0];
+        for(let i=0;i<state.stringCount;i++){
+          const offset = (i-(state.stringCount-1)/2)*spacing;
+          let start, end;
+          if(tension){
+            start = [x,y+offset,0];
+            end = [x,y+offset,sign*length];
+          }else{
+            start = [x+(vShape ? (i===0?-1:1)*length*.62 : offset),y,0];
+            end = [vShape ? x : x+offset,y-drop,0];
+          }
           string(start,end,four?6:9,glass,four ? .58 : .8);
           if(offset){
             beam([x,y,0],start,.32,steel);
-            beam(end,[x,end[1],end[2]],.32,steel);
+            if(!vShape) beam(end,[x,tension?y:y-drop,end[2]],.32,steel);
           }
         }
       }
-      cable(x,tension?y:y-length,tension?sign*length:0,sign*37,steel);
+      cable(x,tension?y:y-drop,tension?sign*length:0,sign*37,steel);
     }
     if(tension){
       let previous = [x,y,-length];

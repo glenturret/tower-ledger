@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {poleType,tubularPoleProfile,steelPoleProfile} = root.LedgerModel || require('./model.js');
+const {stringLabel,poleType,tubularPoleProfile,steelPoleProfile} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -287,11 +287,44 @@ if(steelPoleProfile.showExample(s)){
     }
   }
 }
-if(s.insulatorType&&count){for(const [y,w] of armLevels)for(const side of [-1,1]){const xx=320+side*w;for(let n=0;n<count;n++){const offset=count===2?(n?7:-7):0;const horizontal=s.insulatorType==='내장';const cx=xx+(horizontal?side*24*stringScale:offset),cy=y+(horizontal?offset:25*stringScale);x+='<g data-kind="insulator-string" transform="translate('+cx+' '+cy+') rotate('+(horizontal?90:0)+') scale('+stringScale+')">';path('M0 -24 V24','#58777c',2.5);for(let j=-18;j<=18;j+=6)x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#4f8579" stroke-width=".8"/>';x+='</g>';}
-const ex=xx+(s.insulatorType==='내장'?side*49*stringScale:0),ey=y+(s.insulatorType==='현수'?51*stringScale:0);circle(ex,ey,4,'#45616d');
-// Bundled phase conductors recede toward the edge with a natural sag.
-for(const offset of [-2,2])path('M'+ex+' '+(ey+offset)+' Q'+(ex+side*60)+' '+(ey+30+offset)+' '+(side<0?0:640)+' '+(ey+13+offset),'#637e8d',1.1);
-path('M'+(ex+side*25)+' '+(ey+9)+' v8','#8296a0',1.5);}}
+if(s.insulatorType && count){
+  const horizontal=s.insulatorType==='내장';
+  const vShape=s.stringArrangement==='V';
+  const length=48*stringScale;
+  const angle=36;
+  const halfWidth=length*Math.sin(angle*Math.PI/180);
+  const drop=vShape ? length*Math.cos(angle*Math.PI/180) : length;
+  for(const [y,w] of armLevels){
+    for(const side of [-1,1]){
+      const xx=320+side*w;
+      const ex=horizontal ? xx+side*length : xx;
+      const ey=horizontal ? y : y+drop;
+      for(let n=0;n<count;n++){
+        const offset=(n-(count-1)/2)*18*stringScale;
+        const direction=n===0 ? -1 : 1;
+        const startX=xx+(vShape ? direction*halfWidth : horizontal ? 0 : offset);
+        const startY=y+(horizontal ? offset : 0);
+        const endX=horizontal || vShape ? ex : startX;
+        const endY=horizontal ? startY : ey;
+        const rotation=horizontal ? 90 : vShape ? direction*angle : 0;
+        segment([xx,y],[startX,startY],'#435e69',2);
+        if(!vShape) segment([ex,ey],[endX,endY],'#435e69',2);
+        const center=[(startX+endX)/2,(startY+endY)/2];
+        x+='<g data-kind="insulator-string" transform="translate('+point(center)+') rotate('+rotation+') scale('+stringScale+')">';
+        path('M0 -24 V24','#58777c',2.5);
+        for(let j=-18;j<=18;j+=6){
+          x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#4f8579" stroke-width=".8"/>';
+        }
+        x+='</g>';
+      }
+      circle(ex,ey,4,'#45616d');
+      for(const offset of [-2,2]){
+        path('M'+ex+' '+(ey+offset)+' Q'+(ex+side*60)+' '+(ey+30+offset)+' '+(side<0?0:640)+' '+(ey+13+offset),'#637e8d',1.1);
+      }
+      path('M'+(ex+side*25)+' '+(ey+9)+' v8','#8296a0',1.5);
+    }
+  }
+}
 function drawLamp(xx,y,intensity){
   const high=intensity==='고광도';
   circle(xx,y,high?15:intensity==='중광도'?10:8,high?'#415e75':'#fce4bd');
@@ -401,7 +434,7 @@ function mount(el,{interactive=false}={}){
     }
     el.append(layout);
   }
-  el.setAttribute('aria-label','철탑 개념도. '+(s.insulatorType||'애자련 미등록')+' '+(s.stringCount?s.stringCount+'련':'')+' / '+(s.terrain||'지형 미등록'));},
+  el.setAttribute('aria-label','철탑 개념도. '+(s.insulatorType||'애자련 미등록')+' '+(stringLabel(s))+' / '+(s.terrain||'지형 미등록'));},
   reset(){viewer?.reset();},
   getView:viewer?.getView,
   setView:viewer?.setView

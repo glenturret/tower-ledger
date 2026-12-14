@@ -27,3 +27,19 @@ const js=fs.readFileSync('dist/app.js','utf8'),html=fs.readFileSync('dist/index.
 assert.match(js,/async function confirmSave/);assert.doesNotMatch(js,/\bconfirm\(/);
 assert.notEqual(D.diagram({terrain:'산악지'}),D.diagram({terrain:'논'}));assert.notEqual(D.diagram({terrain:'도심지'}),D.diagram({terrain:'논'}));
 console.log('PASS: 1/2 strings drawn, direct choices, OPGW/GW positions and direction, invalid combinations, legacy migration, separate lines, range limits, ball quantity, terrain, DOM references, two confirmations.');
+
+for(const layout of [{insulatorType:'현수',stringCount:2,stringArrangement:'V'},{insulatorType:'내장',stringCount:3}]){
+  const [restored]=M.validate({format:'tower-ledger',version:5,records:[{...base,...layout}]});
+  const state=M.scene([restored],base.lineId,base.tower);
+  const svg=D.diagram(state);
+  assert.equal(M.stringLabel(state),layout.stringArrangement?'V조':'3련');
+  assert.equal(svg.match(/data-kind="insulator-string"/g).length,6*layout.stringCount);
+  if(layout.stringArrangement){
+    assert.match(svg,/rotate\(-36\)/);
+    assert.match(svg,/rotate\(36\)/);
+  }
+}
+assert.equal(M.validStrings({insulatorType:'현수',stringCount:3}),false);
+assert.equal(M.validStrings({...base,stringArrangement:'V'}),false);
+assert.equal(M.stringLabel({insulatorType:'현수',stringCount:2}),'2련');
+console.log('PASS V suspension, triple tension, legacy parallel strings and backup validation');

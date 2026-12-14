@@ -145,3 +145,26 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 @media (max-width:440px) {
   #towerFields .equipmentGrid { grid-template-columns:1fr }
 }
+
+#stringOptions span { pointer-events:none; flex-direction:column; gap:5px; padding:8px 0 }
+#stringOptions i {
+  width:32px; height:32px; position:relative;
+  --discs:repeating-linear-gradient(currentColor 0 2px,transparent 2px 5px);
+  --rod:linear-gradient(currentColor,currentColor);
+  --strand:var(--discs) center/8px 27px no-repeat,var(--rod) center/1px 100% no-repeat;
+}
+#stringOptions[data-type=""] i { display:none }
+#stringOptions[data-type="내장"] i { transform:rotate(90deg) }
+#stringOptions :is([value="1"],[value="3"]) + span i { background:var(--strand) }
+#stringOptions :not([value="1"]) + span i::before,
+#stringOptions :not([value="1"]) + span i::after {
+  content:""; position:absolute; top:0; bottom:0; width:8px; background:var(--strand);
+}
+#stringOptions i::before { left:1px }
+#stringOptions i::after { right:1px }
+#stringOptions [value="2"] + span i::before { left:6px }
+#stringOptions [value="2"] + span i::after { right:6px }
+#stringOptions [value="V"] + span i::before { transform:translateX(1.5px) rotate(-37deg) }
+#stringOptions [value="V"] + span i::after { transform:translateX(-1.5px) rotate(37deg) }
+#insulatorFields .equipmentGrid label { display:block; margin:0 }
+#insulatorFields .equipmentGrid :is(select,input) { width:100%; height:46px; padding:8px; margin:6px 0 }
