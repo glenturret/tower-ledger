@@ -1,5 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
+const {poleType} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -28,7 +29,7 @@ function markerSpan(s,id){
     <rect width="640" height="272" rx="16" fill="url(#${id}-span-bg)"/>
     <text x="20" y="32" font-size="23" font-weight="700" fill="#233f49">${header}</text>
     <path d="M20 201 Q210 174 300 184 T620 166 L620 210 H20Z" fill="#d7e5da"/>
-    ${tower(544,44,.96,s.towerPaintColor==='친환경')}`;
+    ${poleType(s.towerType) ? '<path d="M544 41V150 M520 68L544 56L566 47" fill="none" stroke="'+(s.towerPaintColor==='친환경'?ecoSteel.base:'#647c86')+'" stroke-width="6"/>' : tower(544,44,.96,s.towerPaintColor==='친환경')}`;
   const rows=s.ballCircuits||[];
   const summaries=[];
   for(let i=0;i<2;i++){
@@ -58,6 +59,8 @@ let x='<svg viewBox="0 0 640 570" xmlns="http://www.w3.org/2000/svg" role="img" 
 // Soft daylight and galvanized steel retain contrast at phone sizes.
 x=x.replace('#3d5971','#b4cddd').replace('#8096a7','#e8eff1').replace('#486777','#526773').replace('#9eb6bf','#eef4f6').replace('#405e6b','#718894');
 x+='<g fill="#fff" opacity=".18"><ellipse cx="100" cy="105" rx="112" ry="25"/><ellipse cx="521" cy="167" rx="135" ry="19"/></g>';
+const pole=poleType(s.towerType);
+const flanged=pole==='강관주';
 const aviation=s.towerPaintColor==='항공도장';
 let paintingSteel=false;
 if(aviation){
@@ -90,7 +93,7 @@ else if(terrain==='비닐하우스단지'){
 }
 else if(terrain==='도심지'){for(const [xx,y,w] of [[25,410,65],[105,441,40],[485,420,55],[556,390,65]]){x+='<rect x="'+xx+'" y="'+y+'" width="'+w+'" height="'+(515-y)+'" rx="3" fill="#d1dee2"/>';for(let yy=y+14;yy<500;yy+=18)for(let a=xx+10;a<xx+w-6;a+=16)x+='<rect x="'+a+'" y="'+yy+'" width="6" height="8" fill="#9ab2bd"/>';}path('M0 524 H640','#b3c5cb',24);path('M0 524 H640','#f9fbf9',2);}
 else path('M0 515 Q320 495 640 515 V570 H0Z','none',0,'#e4ece6');
-x+='<ellipse cx="350" cy="527" rx="134" ry="17" fill="#365160" opacity=".16"/>';
+x+='<ellipse cx="350" cy="527" rx="'+(pole?65:134)+'" ry="17" fill="#365160" opacity=".16"/>';
 // The front attachment points stay fixed so left and right remain easy to compare.
 const levels=[[512,92],[433,72],[352,51],[274,34],[201,23],[145,15],[111,8]];
 const front=([y,w],side)=>[320+side*w,y];
@@ -107,39 +110,65 @@ function foundation([xx,yy]){
   for(const dx of [-5,7])circle(xx+dx,yy,1.6,'#eef2ef');
   x+='</g>';
 }
-for(const side of [-1,1]){
-  foundation(rear(levels[0],side));
-}
-paintingSteel=true;
-for(let i=0;i<levels.length-1;i++){
-  const lower=levels[i],upper=levels[i+1];
-  // Open lattice: both faces and the opposite legs remain visible.
-  for(const side of [-1,1]){
-    segment(rear(lower,side),rear(upper,side),'#8ca4ae',3);
-    segment(rear(lower,side),rear(upper,-side),'#b5c8ce',1.6);
-    segment(front(lower,side),rear(lower,side),'#78939e',2.5);
-    segment(front(lower,side),rear(upper,side),'#7f9ba5',2);
+if(pole){
+  const fill='url(#'+id+'-'+(finish||'steel')+')';
+  x+='<g data-kind="pole" aria-label="'+pole+'">';
+  path('M286 522 L291 502 H349 L354 522 Z','#829397',2,'#b4c0c2');
+  function shaft(top,bottom,r1,r2){
+    face([[320-r1,top],[320+r1,top],[320+r2,bottom],[320-r2,bottom]],fill);
+    segment([320-r1,top],[320-r2,bottom],'#4c6372',1.4);
+    segment([320+r1,top],[320+r2,bottom],'#4c6372',1.4);
   }
-  segment(rear(lower,-1),rear(lower,1),'#9eb4bc',1.8);
-  const middle=[(lower[0]+upper[0])/2,(lower[1]+upper[1])/2];
-  segment(front(middle,-1),front(middle,1),'#91a4ae',1.5);
-  for(const side of [-1,1]){
-    segment(front(lower,side),front(upper,-side),'#536d7b',2.8);
-    const a=front(lower,side),b=front(upper,-side);
-    segment([a[0]+.7,a[1]-1],[b[0]+.7,b[1]-1],'#cad7dc',.8);
-    segment(front(lower,side),front(upper,side),'#4d626e',6);
-    segment([a[0]-1,a[1]],front(upper,side),'url(#'+id+'-steel)',3.5);
-    const mid=front(middle,side);
-    segment(mid,[320,middle[0]+(lower[0]-upper[0])*.25],'#8298a3',1.2);
-    face([[a[0]-4,a[1]-7],[a[0]+4,a[1]-7],[a[0]+5,a[1]+3],[a[0]-5,a[1]+3]],'#82949d');
-    for(const dy of [-4,0])circle(a[0],a[1]+dy,1.1,'#e8eff2');
+  if(flanged){
+    for(let i=0;i<4;i++){
+      const y=93+i*102;
+      const r=7+i*3;
+      shaft(y,y+102,r,r);
+      if(i) segment([315-r,y],[325+r,y],'#485e69',6);
+    }
+  }else{
+    shaft(93,501,5,19);
+    segment([318,93],[311,501],'#ffffff88',2);
   }
-  segment(front(lower,-1),front(lower,1),'#627f8d',2.6);
+  segment([296,501],[344,501],'#485e69',6);
+  if(s.groundWires?.count===2) path('M268 93 L320 115 L372 93',fill,7);
+  x+='</g>';
+  paintingSteel=true;
+}else{
+  for(const side of [-1,1]){
+    foundation(rear(levels[0],side));
+  }
+  paintingSteel=true;
+  for(let i=0;i<levels.length-1;i++){
+    const lower=levels[i],upper=levels[i+1];
+    // Open lattice: both faces and the opposite legs remain visible.
+    for(const side of [-1,1]){
+      segment(rear(lower,side),rear(upper,side),'#8ca4ae',3);
+      segment(rear(lower,side),rear(upper,-side),'#b5c8ce',1.6);
+      segment(front(lower,side),rear(lower,side),'#78939e',2.5);
+      segment(front(lower,side),rear(upper,side),'#7f9ba5',2);
+    }
+    segment(rear(lower,-1),rear(lower,1),'#9eb4bc',1.8);
+    const middle=[(lower[0]+upper[0])/2,(lower[1]+upper[1])/2];
+    segment(front(middle,-1),front(middle,1),'#91a4ae',1.5);
+    for(const side of [-1,1]){
+      segment(front(lower,side),front(upper,-side),'#536d7b',2.8);
+      const a=front(lower,side),b=front(upper,-side);
+      segment([a[0]+.7,a[1]-1],[b[0]+.7,b[1]-1],'#cad7dc',.8);
+      segment(front(lower,side),front(upper,side),'#4d626e',6);
+      segment([a[0]-1,a[1]],front(upper,side),'url(#'+id+'-steel)',3.5);
+      const mid=front(middle,side);
+      segment(mid,[320,middle[0]+(lower[0]-upper[0])*.25],'#8298a3',1.2);
+      face([[a[0]-4,a[1]-7],[a[0]+4,a[1]-7],[a[0]+5,a[1]+3],[a[0]-5,a[1]+3]],'#82949d');
+      for(const dy of [-4,0])circle(a[0],a[1]+dy,1.1,'#e8eff2');
+    }
+    segment(front(lower,-1),front(lower,1),'#627f8d',2.6);
+  }
+  segment(front(levels.at(-1),-1),front(levels.at(-1),1),'#526f7e',5);
+  // Fixed access ladder and small attachment plates on the tower body.
+  path('M314 501 L317 151 M322 501 L323 151','#667e8b',1.4);
+  for(let y=158;y<502;y+=9)path('M317 '+y+' H322','#d6e2e7',1.1);
 }
-segment(front(levels.at(-1),-1),front(levels.at(-1),1),'#526f7e',5);
-// Fixed access ladder and small attachment plates on the tower body.
-path('M314 501 L317 151 M322 501 L323 151','#667e8b',1.4);
-for(let y=158;y<502;y+=9)path('M317 '+y+' H322','#d6e2e7',1.1);
 const fourCircuits=s.towerCircuitCount===4;
 const armLevels=fourCircuits?[[153,100],[199,108],[245,117],[300,137],[346,146],[392,155]]:[[190,113],[267,133],[344,153]];
 const armDepth=fourCircuits?16:23;
@@ -159,6 +188,15 @@ for(const [i,[y,width]] of armLevels.entries()){
   const lit=highlighted===(i<3?'upper':'lower');
   x+='<g data-kind="crossarm-level">';
   for(const side of [-1,1]){
+    if(pole){
+      const tip=320+side*width;
+      const base=y+(flanged?0:10);
+      const color=lit?'#ffd477':'url(#'+id+'-steel)';
+      face([[320,base-12],[tip,y-4],[tip,y],[320,base]],color);
+      if(flanged) segment([320,y-27],[320+side*width*.75,y-5],color,3);
+      circle(tip,y,3,'#405e6b');
+      continue;
+    }
     const rootX=320+side*bodyHalfWidth(y);
     const tipX=320+side*width;
     const lower=t=>[rootX+(tipX-rootX)*t,y];
@@ -200,20 +238,22 @@ if(fourCircuits){
   }
 }
 text(517,115,s.towerCircuitCount?s.towerCircuitCount+'회선':'2회선 예시','#263f50',19);
-paintingSteel=true;
-path('M280 163 L268 93 L305 145 M360 163 L372 93 L335 145','#7897a4',4);
-for(const side of [-1,1]){
-  const tip=side<0?268:372,base=side<0?280:360;
-  path('M'+tip+' 93 L'+(tip+side*12)+' 106 L'+base+' 163','#647e8b',2);
-  for(let n=0;n<4;n++){
-    const y=111+n*11,xx=tip+(base-tip)*(y-93)/70;
-    path('M'+(xx-5)+' '+y+' l10 7 M'+(xx+5)+' '+y+' l-10 7','#9fb3bd',1.4);
+if(!pole){
+  paintingSteel=true;
+  path('M280 163 L268 93 L305 145 M360 163 L372 93 L335 145','#7897a4',4);
+  for(const side of [-1,1]){
+    const tip=side<0?268:372,base=side<0?280:360;
+    path('M'+tip+' 93 L'+(tip+side*12)+' 106 L'+base+' 163','#647e8b',2);
+    for(let n=0;n<4;n++){
+      const y=111+n*11,xx=tip+(base-tip)*(y-93)/70;
+      path('M'+(xx-5)+' '+y+' l10 7 M'+(xx+5)+' '+y+' l-10 7','#9fb3bd',1.4);
+    }
+    paintingSteel=false;
+    foundation(front(levels[0],side));
+    paintingSteel=true;
   }
   paintingSteel=false;
-  foundation(front(levels[0],side));
-  paintingSteel=true;
 }
-paintingSteel=false;
 const g=s.groundWires;const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[268,g.left,'좌'],[372,g.right,'우']]):[];
 for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?164:xx>320?476:320,81,pos+' '+type,c,22);}
 if(!g)text(320,62,'가공지선 미등록','#8ca0a8',20);
@@ -231,7 +271,7 @@ function drawLamp(xx,y,intensity){
 }
 text(320,558,s.terrain||'지형 미등록','#5b786b',22);
 // A and D are the near feet, B and C the far feet in the forward view.
-const corners=[
+const corners=pole?[]:[
   ['A',front(levels[0],-1),[195,545]],
   ['B',rear(levels[0],-1),[249,478]],
   ['C',rear(levels[0],1),[476,485]],
@@ -254,7 +294,7 @@ if(s.lampUnits){
     const intensity=s.lampUnits[key];
     if(!installedLamp(intensity))continue;
     x+='<g aria-label="'+label+'"><title>'+label+'</title>';
-    drawLamp(xx,y,intensity);
+    drawLamp(pole?(key.endsWith('Supply')?310:330):xx,y,intensity);
     x+='</g>';
   }
 }else if(installedLamp(s.lightIntensity)){

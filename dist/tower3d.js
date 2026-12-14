@@ -1,4 +1,4 @@
-// A normalized lattice model. +Y is up, +Z faces the viewer in the forward view.
+// A normalized tower model. +Y is up, +Z faces the viewer in the forward view.
 (function(root){
 'use strict';
 const sides = [-1,1];
@@ -39,38 +39,79 @@ function buildTower(state,activePair){
   const four = state.towerCircuitCount===4;
   const arms = four ? [[38,20],[47,22],[56,20],[67,19],[76,21],[85,19]]
                     : [[48,20],[66,23],[84,20]];
-  const levels = four ? [2,14,24,32,38] : [2,15,26,35,42,48];
-  for(const [y] of arms){
-    if(y>levels.at(-1)) levels.push(y);
-    levels.push(y+(four?4:5));
-    if(!four && y<84) levels.push(y+11);
+  const pole = root.LedgerModel.poleType(state.towerType);
+  const flanged = pole==='강관주';
+  function radius(y){
+    if(flanged) return 3.1-Math.floor(y/25)*.62;
+    if(pole) return 3.3-.024*y;
+    return y<arms[0][0] ? 12-(y-2)*8/(arms[0][0]-2) : 4-(y-arms[0][0])*.025;
   }
-  const radius = y => y<arms[0][0] ? 12-(y-2)*8/(arms[0][0]-2) : 4-(y-arms[0][0])*.025;
-  const ring = y => legs.map(([x,z])=>[x*radius(y),y,z*radius(y)]);
-  for(const [x,z,name] of legs){
-    footing(12*x,12*z);
-    label([15*x,1,15*z],name,'#244857');
+  function shaft(bottom,top,baseRadius,topRadius,colors){
+    const count = flanged ? 16 : 8;
+    function point(i,y,r){
+      const angle = i*2*Math.PI/count;
+      return [Math.cos(angle)*r,y,Math.sin(angle)*r];
+    }
+    if(top===99 || top<=3){
+      face(Array.from({length:count},(_,i)=>point(i,top,topRadius)),colors[2]);
+    }
+    for(let i=0;i<count;i++){
+      const light = Math.cos((i+.5)*2*Math.PI/count-2.65);
+      const color = colors[light>.9 ? 2 : light<-.3 ? 0 : 1];
+      face([point(i,bottom,baseRadius),point(i+1,bottom,baseRadius),
+            point(i+1,top,topRadius),point(i,top,topRadius)],color);
+    }
   }
-  // Closed cross sections and X bracing on the four faces.
-  levels.forEach((y,index)=>{
-    const top = ring(y);
-    if(index===0) return;
-    const base = ring(levels[index-1]);
-    for(let i=0;i<4;i++){
-      const next = (i+1)%4;
-      beam(top[i],top[next],.42);
-      beam(base[i],top[i],y <= 35 ? .74 : .52);
-      beam(base[i],top[next],.3);
-      beam(base[next],top[i],.3);
-      if(y<=35){
-        const middle = mix(base[i],top[next],.5);
-        beam(mix(base[i],top[i],.5),middle,.18);
-        beam(middle,mix(base[next],top[next],.5),.18);
-        beam(middle,mix(top[i],top[next],.25),.18);
-        beam(middle,mix(top[i],top[next],.75),.18);
+  if(pole){
+    shaft(0,2.4,5,4.6,['#73868b','#a4b3b6','#d8dfde']);
+    shaft(2.4,3,4,4,steel);
+    // Keep sections short for depth sorting and split at each steel joint.
+    for(let y=3;y<99;){
+      const top = Math.min(y+5,Math.ceil((y+1)/25)*25,99);
+      shaft(y,top,radius(y),flanged ? radius(y) : radius(top),paint(y));
+      y = top;
+    }
+    if(flanged){
+      for(const y of [25,50,75]){
+        const width = radius(y-1)+.85;
+        shaft(y-.55,y+.55,width,width,steel);
+        shaft(y+.55,y+.8,width,radius(y),paint(y));
       }
     }
-  });
+  }else{
+    const levels = four ? [2,14,24,32,38] : [2,15,26,35,42,48];
+    for(const [y] of arms){
+      if(y>levels.at(-1)) levels.push(y);
+      levels.push(y+(four?4:5));
+      if(!four && y<84) levels.push(y+11);
+    }
+    const ring = y => legs.map(([x,z])=>[x*radius(y),y,z*radius(y)]);
+    for(const [x,z,name] of legs){
+      footing(12*x,12*z);
+      label([15*x,1,15*z],name,'#244857');
+    }
+    // Closed cross sections and X bracing on the four faces.
+    levels.forEach((y,index)=>{
+      const top = ring(y);
+      if(index===0) return;
+      const base = ring(levels[index-1]);
+      for(let i=0;i<4;i++){
+        const next = (i+1)%4;
+        beam(top[i],top[next],.42);
+        beam(base[i],top[i],y <= 35 ? .74 : .52);
+        beam(base[i],top[next],.3);
+        beam(base[next],top[i],.3);
+        if(y<=35){
+          const middle = mix(base[i],top[next],.5);
+          beam(mix(base[i],top[i],.5),middle,.18);
+          beam(middle,mix(base[next],top[next],.5),.18);
+          beam(middle,mix(top[i],top[next],.25),.18);
+          beam(middle,mix(top[i],top[next],.75),.18);
+        }
+      }
+    });
+
+  }
 
   function cable(x,y,start,end,color){
     const point = z => [x,y-.0022*(z-start)**2,z];
@@ -123,20 +164,31 @@ function buildTower(state,activePair){
       const selected = four && activePair===(index<3?'lower':'upper');
       const root = radius(y);
       const tip = sign*span;
-      // Front and back trusses narrow to the conductor attachment.
-      function joint(t,depth,upper){
-        const rise = upper ? height*(1-t)+.55*t : 0;
-        return [sign*(radius(y+rise)*(1-t)+span*t),y+rise,depth*(root*(1-t)+.5*t)];
-      }
-      for(const depth of sides){
-        for(let i=0;i<5;i++){
-          const a = joint(i/5,depth,false), b = joint((i+1)/5,depth,false);
-          const c = joint(i/5,depth,true), d = joint((i+1)/5,depth,true);
-          beam(a,b,.48);
-          beam(c,d,.4);
-          beam(a,c,.24);
-          beam(i%2?c:a,i%2?b:d,.27);
-          beam(a,joint((i+1)/5,-depth,false),.18);
+      if(pole){
+        const base = sign*root*.8;
+        const rise = flanged ? 0 : 2;
+        for(const depth of sides){
+          face([[base,y-rise,depth],[tip,y,depth*.45],[tip,y+1,depth*.45],
+                [base,y+2.5-rise,depth]],paint(y)[depth>0?1:0]);
+        }
+        face([[base,y+2.5-rise,-1],[tip,y+1,-.45],[tip,y+1,.45],[base,y+2.5-rise,1]],paint(y)[2]);
+        if(flanged) beam([base,y+height,0],[tip*.76,y+1,0],.48);
+      }else{
+        // Front and back trusses narrow to the conductor attachment.
+        function joint(t,depth,upper){
+          const rise = upper ? height*(1-t)+.55*t : 0;
+          return [sign*(radius(y+rise)*(1-t)+span*t),y+rise,depth*(root*(1-t)+.5*t)];
+        }
+        for(const depth of sides){
+          for(let i=0;i<5;i++){
+            const a = joint(i/5,depth,false), b = joint((i+1)/5,depth,false);
+            const c = joint(i/5,depth,true), d = joint((i+1)/5,depth,true);
+            beam(a,b,.48);
+            beam(c,d,.4);
+            beam(a,c,.24);
+            beam(i%2?c:a,i%2?b:d,.27);
+            beam(a,joint((i+1)/5,-depth,false),.18);
+          }
         }
       }
       beam([tip,y,-.6],[tip,y,.6],.7,selected?gold:steel);
@@ -156,14 +208,18 @@ function buildTower(state,activePair){
     const ground = state.groundWires;
     const single = ground?.count===1;
     const tip = [single?0:sign*6,99,0];
-    for(const depth of sides){
-      const base = [sign*radius(89),89,depth*radius(89)];
-      const inside = [0,89,depth*radius(89)];
-      beam(base,tip,.47);
-      beam(inside,tip,.37);
-      for(let i=0;i<4;i++){
-        beam(mix(base,tip,i/4),mix(inside,tip,(i+1)/4),.24);
-        beam(mix(inside,tip,i/4),mix(base,tip,(i+1)/4),.24);
+    if(pole){
+      if(ground && !single) beam([0,96,0],tip,1.25);
+    }else{
+      for(const depth of sides){
+        const base = [sign*radius(89),89,depth*radius(89)];
+        const inside = [0,89,depth*radius(89)];
+        beam(base,tip,.47);
+        beam(inside,tip,.37);
+        for(let i=0;i<4;i++){
+          beam(mix(base,tip,i/4),mix(inside,tip,(i+1)/4),.24);
+          beam(mix(inside,tip,i/4),mix(base,tip,(i+1)/4),.24);
+        }
       }
     }
     if(ground && (!single || sign===1)){
@@ -178,10 +234,10 @@ function buildTower(state,activePair){
       beam([0,y+2,z],[0,y+3,z],1.9,intensity==='고광도'?white:orange);
     }
   }
-  return parts;
+  return {parts,pole};
 }
 
-function draw(canvas,parts,view){
+function draw(canvas,{parts,pole},view){
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if(!width || !height) return;
   const ratio = Math.min(devicePixelRatio || 1,3);
@@ -222,9 +278,18 @@ function draw(canvas,parts,view){
   groundCircle(0,0,23.5,'#c4d8c8');
   ctx.save();
   ctx.clip();
-  for(const [x,z] of legs) groundCircle(x*12,z*12,3.6,'#24423938');
+  if(!pole){
+    for(const [x,z] of legs) groundCircle(x*12,z*12,3.6,'#24423938');
+  }else{
+    groundCircle(0,0,6,'#24423938');
+  }
   // Project the lattice shadow onto the base, away from the light.
   const shadow = ([x,y,z]) => project([x+y*.19,0,z-y*.07]);
+  if(pole){
+    path([[-3,0,0],[3,0,0],[1,99,0],[-1,99,0]].map(shadow));
+    ctx.fillStyle = '#24423e30';
+    ctx.fill();
+  }
   ctx.strokeStyle = '#24423e30';
   ctx.lineWidth = Math.max(.5,scale*.23);
   ctx.beginPath();
@@ -249,6 +314,12 @@ function draw(canvas,parts,view){
     if(!part.width){
       ctx.fillStyle = part.color;
       ctx.fill();
+      if(pole){
+        ctx.closePath();
+        ctx.strokeStyle = part.color;
+        ctx.lineWidth = .35;
+        ctx.stroke();
+      }
       continue;
     }
     const thickness = Math.max(.6,part.width*points[0][3]);
@@ -306,13 +377,13 @@ function mount(){
   const [left,right,reset,minus,plus] = tools.children;
   const initial = {yaw:26,pitch:14,zoom:1,panX:0,panY:0,flat:false};
   const view = {...initial};
-  let parts = [];
+  let model;
   let frame;
   function schedule(){
-    if(frame || view.flat) return;
+    if(frame || view.flat || !model) return;
     frame = requestAnimationFrame(()=>{
       frame = null;
-      draw(canvas,parts,view);
+      draw(canvas,model,view);
     });
   }
   new ResizeObserver(schedule).observe(canvas);
@@ -381,7 +452,7 @@ function mount(){
     getView:()=>({...view}),
     reset:()=>setView(initial),
     update(state,activePair,diagram){
-      parts = buildTower(state,activePair);
+      model = buildTower(state,activePair);
       front.replaceChildren(diagram);
       setView(view);
     }

@@ -136,3 +136,12 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 #largeScene canvas { height:clamp(290px,calc(90dvh - 220px),800px) }
 #largeScene .frontView { overflow:auto }
 #largeScene .frontView svg { min-width:480px }
+
+#towerFields .equipmentGrid label { display:block; margin:0 }
+#towerFields .equipmentGrid :is(select,input) {
+  width:100%; min-width:0; height:46px; padding:8px; margin:6px 0;
+}
+#towerFields #towerType { grid-column:1/-1; margin-top:0 }
+@media (max-width:350px) {
+  #towerFields .equipmentGrid { grid-template-columns:1fr }
+}
