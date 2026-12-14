@@ -291,13 +291,27 @@ if(arresters.length){
 }
 x+='</svg>';return markerSpan(s,id)+x;
 }
-function mount(el){const id='elevation-'+(++seq);
+function mount(el,{interactive=false}={}){
+  const viewer = interactive ? root.Tower3D?.mount() : null;
+  const id='elevation-'+(++seq);
   let lastState;
   return {update(s){
   const state=JSON.stringify(s);
   if(state===lastState)return;
   lastState=state;
   el.innerHTML=diagram(s,id);
+  if(interactive){
+    const front = el.querySelector('svg:not([data-kind])');
+    if(viewer){
+      front.replaceWith(viewer.element);
+      viewer.update(s,activePosition(s),front);
+    }else{
+      const frame = document.createElement('div');
+      frame.className = 'pinFrame';
+      front.replaceWith(frame);
+      frame.append(front);
+    }
+  }
   if(s.towerCircuitCount===4){
     const layout=document.createElement('div');
     layout.className='pairedLineKey';
@@ -313,6 +327,11 @@ function mount(el){const id='elevation-'+(++seq);
     }
     el.append(layout);
   }
-  el.setAttribute('aria-label','정방향 철탑 개념도. '+(s.insulatorType||'애자련 미등록')+' '+(s.stringCount?s.stringCount+'련':'')+' / '+(s.terrain||'지형 미등록'));},reset(){}};}
+  el.setAttribute('aria-label','철탑 개념도. '+(s.insulatorType||'애자련 미등록')+' '+(s.stringCount?s.stringCount+'련':'')+' / '+(s.terrain||'지형 미등록'));},
+  reset(){viewer?.reset();},
+  getView:viewer?.getView,
+  setView:viewer?.setView
+  };
+}
 if(typeof module!=='undefined')module.exports={diagram};else root.TowerScene={mount};
 })(globalThis);

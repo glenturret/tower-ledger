@@ -96,3 +96,43 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 .pinThumbs button { padding:0; flex:none; overflow:hidden }
 .pinThumbs img { display:block; width:78px; height:78px; object-fit:cover }
 .groundPreset { display:block; width:100%; margin-bottom:8px }
+
+.towerViewer {
+  background:linear-gradient(#cedfe9,#edf5f9 50%,#f6f9f5 85%,#dfebe6);
+  border-radius:16px;
+  overflow:hidden;
+}
+.viewHeader,.viewTools,.viewSwitch {
+  display:flex;
+  align-items:center;
+}
+.viewHeader { justify-content:space-between; padding:10px 10px 0 }
+.viewAngle { font-size:12px; font-weight:600; color:#375767; font-variant-numeric:tabular-nums }
+.viewSwitch { padding:3px; border-radius:12px; background:#ffffffab }
+.towerViewer :is(.viewSwitch,.viewTools) button {
+  color:#234456; background:transparent; padding:0 12px; border:0;
+  border-radius:9px; font-size:13px; font-weight:650; min-height:38px;
+}
+.towerViewer .viewSwitch button[aria-pressed=true] { color:white; background:#1b4547 }
+.towerViewer .viewTools {
+  margin:0 auto 10px; justify-content:center; width:fit-content;
+  padding:2px; background:#fffffff2; border-radius:14px; box-shadow:0 2px 9px #263e451a;
+}
+.towerViewer .viewTools button { min-width:44px; min-height:44px; padding:0 6px }
+.towerViewer .viewTools button[aria-label] { font-size:22px; font-weight:500 }
+.viewTools button:disabled { opacity:.35 }
+.viewTools button:active { background:#d9ece9 }
+.towerViewer canvas {
+  display:block; width:100%; height:clamp(390px,108vw,570px);
+  touch-action:none; user-select:none; -webkit-user-select:none; cursor:grab;
+}
+.towerViewer canvas:active { cursor:grabbing }
+.pinLayer { pointer-events:none }
+.pinLayer .pinButton { pointer-events:auto }
+#detailScene .diagramScroll { max-height:none; overflow:visible }
+#detailScene .sheethead { position:sticky; top:0; z-index:1; background:#f9fbf6 }
+#largeScene { min-width:0; display:flex; flex-direction:column }
+#largeScene .towerViewer { order:-1 }
+#largeScene canvas { height:clamp(290px,calc(90dvh - 220px),800px) }
+#largeScene .frontView { overflow:auto }
+#largeScene .frontView svg { min-width:480px }

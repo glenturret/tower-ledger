@@ -1,7 +1,7 @@
 'use strict';
-const APP_VERSION=82,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=83,$=id=>document.getElementById(id),M=LedgerModel;
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
-const mainScene=TowerScene.mount($('mainScene')),editScene=TowerScene.mount($('editScene'));
+const mainScene=TowerScene.mount($('mainScene'),{interactive:true}),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
 let pendingPlateAutoRead;
 const autoReadAttempts=new Set();
@@ -291,8 +291,8 @@ function readLamps(){return Object.fromEntries(M.LAMP_KEYS.map(key=>[key,$(key).
 function towerSceneState(){return {...M.scene(scopedRecords(),lineId,tower),towerNumber:tower,circuitOneSide:circuitLayouts[lineId]};}
 function scopedRecords(){return records.filter(r=>M.sharedPart(r.part)||r.circuit===undefined||r.circuit===circuit);}
 function readTower(){return {spacerCount:optionalCount('spacerCount'),towerPaintColor:$('towerPaintColor').value||undefined,towerType:$('towerType').value.trim(),towerHeight:Number($('towerHeight').value)||undefined,towerCircuitCount:Number($('towerCircuitCount').value)||undefined,pairedLines:readPairedLines()};}
-const detailedScene=TowerScene.mount($('largeScene'));
-$('enlargeScene').onclick=()=>{const state=towerSceneState();$('detailTitle').textContent=line().name+' · '+tower+'호 철탑';detailedScene.update(state);$('detailSummary').textContent=summary(state);$('detailScene').showModal();};
+const detailedScene=TowerScene.mount($('largeScene'),{interactive:true});
+$('enlargeScene').onclick=()=>{const state=towerSceneState();$('detailTitle').textContent=line().name+' · '+tower+'호 철탑';detailedScene.update(state);detailedScene.setView?.(mainScene.getView());$('detailSummary').textContent=summary(state);$('detailScene').showModal();};
 $('closeDetail').onclick=()=>$('detailScene').close();
 $('openPhotoFinder').onclick=openPhotoFinder;$('closePhotoFinder').onclick=()=>$('photoFinder').close();$('photoSearch').oninput=renderPhotoFinder;$('closePhotoViewer').onclick=()=>$('photoViewer').close();
 
@@ -654,13 +654,9 @@ function renderPhotoPins(){
   const scene = $('mainScene');
   let layer = scene.querySelector('.pinLayer');
   if(!layer){
-    const diagram = scene.querySelector('svg:not([data-kind])');
-    const frame = document.createElement('div');
-    frame.className = 'pinFrame';
-    diagram.replaceWith(frame);
     layer = document.createElement('div');
     layer.className = 'pinLayer';
-    frame.append(diagram,layer);
+    scene.querySelector('.pinFrame').append(layer);
   }
   layer.hidden = $('togglePins').getAttribute('aria-pressed') === 'false';
   layer.replaceChildren();
