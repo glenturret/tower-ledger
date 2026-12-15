@@ -1,5 +1,28 @@
 (function(root){
-const LINES=[{id:'sinnamwon-uiryeong',name:'345KV 신남원-의령',count:136},{id:'sabong-gaeyang',name:'154KV 사봉-개양',count:57},{id:'sacheon-gaeyang',name:'154KV 사천-개양',start:6,end:86,count:81},{id:'uiryeong-sincheongyangsu',name:'의령-산청양수',count:130}];
+// count is the managed range. total preserves the register's figure when it differs.
+const LINES=[
+  {id:'sinnamwon-uiryeong',name:'345KV 신남원-의령',count:136},
+  {id:'sabong-gaeyang',name:'154KV 사봉-개양',count:57,total:56},
+  {id:'sacheon-gaeyang',name:'154KV 사천-개양',start:6,end:86,count:81,total:86},
+  {id:'uiryeong-sincheongyangsu',name:'의령-산청양수',count:130},
+  {id:'uiryeong-hadongthermal',name:'의령-하동화력',count:152},
+  {id:'hadong-gaeyang',name:'하동-개양',count:108},
+  {id:'jinju-gaeyang',name:'진주-개양',count:15},
+  {id:'gwangyang-hadongthermal',name:'광양-하동화력',count:25},
+  {id:'hadong-namhae',name:'하동-남해',count:113},
+  {id:'taegeum-branch',name:'태금분기',count:17},
+  {id:'uiryeong-hamyang',name:'의령-함양',count:132},
+  {id:'uiryeong-ihyeon',name:'의령-이현',count:64},
+  {id:'gwangyang-hadong',name:'광양-하동',count:36},
+  {id:'hapcheon-hydro',name:'합천수력',count:35},
+  {id:'uiryeong-dongjinju',name:'의령-동진주',count:73},
+  {id:'dongjinju-jinju',name:'동진주-진주',count:4},
+  {id:'hamyang-geochang',name:'함양-거창',count:73},
+  {id:'sancheong-branch',name:'산청분기',count:17},
+  {id:'hadong-hadongthermal',name:'하동-하동화력',count:63},
+  {id:'geochang-hapcheon',name:'거창-합천',count:82},
+  {id:'ssangrim-hapcheon',name:'쌍림-합천',count:35}
+];
 const DAMPER_KEYS=['damper1Supply','damper1Load','damper2Supply','damper2Load'];
 function poleType(value){
   const name = value?.trim();
