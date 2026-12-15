@@ -99,6 +99,12 @@ function buildTower(state,activePair){
       footing(12*x,12*z);
       label([15*x,1,15*z],name,'#244857');
     }
+    // Climbing ladder follows the taper of the front face.
+    const rung=(y,x)=>[x,y,radius(y)+.32];
+    for(let y=3;y<88;y+=1.7){
+      beam(rung(y,-.8),rung(y,.8),.16,steel);
+      for(const x of [-.8,.8]) beam(rung(y,x),rung(y+1.7,x),.19,steel);
+    }
     // Closed cross sections and X bracing on the four faces.
     levels.forEach((y,index)=>{
       const top = ring(y);
@@ -106,6 +112,11 @@ function buildTower(state,activePair){
       const base = ring(levels[index-1]);
       for(let i=0;i<4;i++){
         const next = (i+1)%4;
+        // Gusset plates bridge the leg and the diagonal braces on each face.
+        const corner=top[i];
+        const finish=paint(y);
+        face([corner,mix(corner,top[next],.17),mix(corner,base[i],.18)],finish[i%2]);
+        beam(corner,mix(corner,base[i],.09),.87,finish);
         beam(top[i],top[next],.42);
         beam(base[i],top[i],y <= 35 ? .74 : .52);
         beam(base[i],top[next],.3);
@@ -195,7 +206,7 @@ function buildTower(state,activePair){
   }
   for(const sign of sides){
     const side = sign===-1?'left':'right';
-    const circuit = state.circuitOneSide===side?'#1':'#2';
+    const circuit = (state.circuitOneSide||'left')===side?'#1':'#2';
     arms.forEach(([y,span],index)=>{
       const height = four?4:5;
       const selected = four && activePair===(index<3?'lower':'upper');
@@ -242,6 +253,15 @@ function buildTower(state,activePair){
       beam([tip,y,-.6],[tip,y,.6],.7,selected?gold:steel);
       const points=[[tip,y,0]];
       insulators(tip,y,points);
+      if(index===(four && activePair==='upper'?3:0)){
+        const count=state['supportCount'+circuit.slice(1)];
+        for(let j=0;j<count;j++){
+          const x=sign*(span-4.7-j*1.95);
+          beam([x,y,-1],[x,y,1],.55,steel);
+          string([x,y,0],[x,y-4.6,0],6,glass,.8);
+          beam([x,y-4.6,-.85],[x,y-4.6,.85],.56,steel);
+        }
+      }
       if(!four || !activePair || selected){
         // Arms are built from the bottom up, photo slots run from the top down.
         const level=2-index%3;
@@ -313,6 +333,12 @@ function draw(canvas,{parts,pole,targets,four},view){
   }
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,width,height);
+  const sky=ctx.createLinearGradient(0,0,0,height);
+  sky.addColorStop(0,'#96bfdc');
+  sky.addColorStop(.69,'#f3f7f5');
+  sky.addColorStop(1,'#c3d2b5');
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,width,height);
   ctx.lineCap = 'round';
   const yaw = view.yaw*degrees, pitch = view.pitch*degrees;
   const cx = Math.cos(yaw), sx = Math.sin(yaw), cy = Math.cos(pitch), sy = Math.sin(pitch);
@@ -381,7 +407,11 @@ function draw(canvas,{parts,pole,targets,four},view){
       const angle = Math.atan2(v-y,u-x);
       ctx.beginPath();
       ctx.ellipse(x,y,radius*.3,radius,angle,0,2*Math.PI);
-      ctx.fillStyle = part.color[0];
+      const glaze=ctx.createLinearGradient(x-radius,y-radius,x+radius,y+radius);
+      glaze.addColorStop(0,part.color[2]);
+      glaze.addColorStop(.48,part.color[1]);
+      glaze.addColorStop(1,part.color[0]);
+      ctx.fillStyle = glaze;
       ctx.fill();
       ctx.strokeStyle = part.color[1];
       ctx.lineWidth = Math.max(.4,radius*.12);
@@ -406,8 +436,14 @@ function draw(canvas,{parts,pole,targets,four},view){
     ctx.strokeStyle = depth < -2 ? mid : dark;
     ctx.stroke();
     if(thickness>1.2){
-      ctx.lineWidth = thickness*.53;
-      ctx.strokeStyle = light;
+      const [[x,y],[u,v]]=points;
+      const half=thickness*.5/(Math.hypot(u-x,v-y)||1);
+      const dx=(v-y)*half,dy=(x-u)*half;
+      const metal=ctx.createLinearGradient(x-dx,y-dy,x+dx,y+dy);
+      metal.addColorStop(0,dark);
+      metal.addColorStop(dx+dy>0 ? .72 : .28,light);
+      metal.addColorStop(1,mid);
+      ctx.strokeStyle = metal;
       ctx.stroke();
     }
   }

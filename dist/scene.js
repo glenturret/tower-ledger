@@ -15,9 +15,9 @@ function activePosition(s){
 const ecoSteel={shade:'#424632',base:'#657048',light:'#99a47b'};
 function markerSpan(s,id){
   if(!s.ballCircuits&&s.ballCount===undefined)return '';
-  const current=s.towerNumber,previous=current>1?(current-1)+'호':'인입측';
-  const end=current?current+'호':'현재 철탑';
-  const header=previous+' → '+end+' 항공구';
+  const current=s.towerNumber,start=current?current+'호':'현재 철탑';
+  const end=s.nextTower||(current?(current+1)+'호':'다음 철탑');
+  const header=start+' → '+end+' 항공구';
   const tower=(x,y,k,eco=false)=>`<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke-linejoin="round">
     <path d="M-21 115 -7 0 2 -7 19 108 11 115Z" fill="${eco?ecoSteel.light:'#d6e1df'}" fill-opacity=".5" stroke="${eco?ecoSteel.base:'#708b91'}"/>
     <path d="M-21 115 -7 0 11 115 M-15 74 5 40 -10 40 6 74 -21 115 M-11 42 -3 18 -7 0 M-21 115 6 74 -15 74 11 115" stroke="${eco?ecoSteel.shade:'#4c6977'}" stroke-width="2.5"/>
@@ -29,7 +29,7 @@ function markerSpan(s,id){
     <rect width="640" height="272" rx="16" fill="url(#${id}-span-bg)"/>
     <text x="20" y="32" font-size="23" font-weight="700" fill="#233f49">${header}</text>
     <path d="M20 201 Q210 174 300 184 T620 166 L620 210 H20Z" fill="#d7e5da"/>
-    ${poleType(s.towerType) ? '<path d="M544 41V150 M520 68L544 56L566 47" fill="none" stroke="'+(s.towerPaintColor==='친환경'?ecoSteel.base:'#647c86')+'" stroke-width="6"/>' : tower(544,44,.96,s.towerPaintColor==='친환경')}`;
+    ${tower(544,44,.96)}`;
   const rows=s.ballCircuits||[];
   const summaries=[];
   for(let i=0;i<2;i++){
@@ -49,7 +49,7 @@ function markerSpan(s,id){
     summaries.push('#'+(i+1)+' '+(row.presence==='no'?'무':row.count!==undefined?row.count+'개':row.presence==='yes'?'유 · 수량 미확인':'미확인'));
   }
   const caption=!s.ballCircuits&&Number.isInteger(s.ballCount)?'기존 '+s.ballCount+'개 · 회선별 미지정':summaries.join('　　 ');
-  return svg+tower(73,64,1)+`<g fill="#24414a" font-size="21" text-anchor="middle"><text x="73" y="204">${previous}</text><text x="544" y="184">${end}</text></g>
+  return svg+(poleType(s.towerType)?'<path d="M73 61V178 M48 89L73 77L96 67" fill="none" stroke="'+(s.towerPaintColor==='친환경'?ecoSteel.base:'#647c86')+'" stroke-width="6"/>':tower(73,64,1,s.towerPaintColor==='친환경'))+`<g fill="#24414a" font-size="21" text-anchor="middle"><text x="73" y="204">${start}</text><text x="544" y="184">${end}</text></g>
     <text x="20" y="251" fill="#24414a" font-size="21">${caption}</text></svg>`;
 }
 function diagram(s,id='tower',showTargets=false){
@@ -385,6 +385,18 @@ if(s.lampUnits){
   text(320,134,'기존 항공장애등 · 위치 미확인','#294559',16);
 }
 const oneSide=s.circuitOneSide;
+for(const n of [1,2]){
+  const count=s['supportCount'+n];
+  const sign=(oneSide==='right'?1:-1)*(n===1?1:-1);
+  const [y,w]=armLevels[fourCircuits&&highlighted==='upper'?2:armLevels.length-1];
+  for(let i=0;i<count;i++){
+    const cx=320+sign*(w-34-i*14);
+    x+=`<g data-support="${n}" transform="translate(${cx} ${y})" stroke-linecap="round">
+      <path d="M0 0V31" stroke="#344e59" stroke-width="5"/>
+      <path d="M-5 6h10M-5 11h10M-5 16h10M-5 21h10M-5 26h10" stroke="#178579" stroke-width="4"/>
+      <path d="M-4 32h8" stroke="#314656" stroke-width="3"/></g>`;
+  }
+}
 if(['left','right'].includes(oneSide)&&(!fourCircuits||highlighted)){
   const y=fourCircuits?(highlighted==='upper'?199:346):armLevels[1][0];
   for(const [side,cx] of [['left',105],['right',548]]){
@@ -469,6 +481,12 @@ function mount(el,{interactive=false,onString}={}){
       front.replaceWith(frame);
       frame.append(front);
     }
+  }
+  if(s.supportCount1||s.supportCount2){
+    const note=document.createElement('p');
+    note.className='caption';
+    note.textContent='지지애자는 회선별 수량을 하단 완금에 예시로 표시합니다.'+(!s.circuitOneSide?' 좌우 미지정 시 왼쪽이 #1입니다.':'');
+    el.append(note);
   }
   if(steelPoleProfile.showExample(s)){
     const hint=document.createElement('p');
