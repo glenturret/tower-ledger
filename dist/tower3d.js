@@ -134,9 +134,9 @@ function buildTower(state,activePair){
   }
 
   function cable(x,y,start,end,color){
-    const point = z => [x,y-.0022*(z-start)**2,z];
-    for(let i=0;i<10;i++){
-      beam(point(start+(end-start)*i/10),point(start+(end-start)*(i+1)/10),.19,color);
+    const point = z => [x,y-.00046*(z-start)**2,z];
+    for(let i=0;i<20;i++){
+      beam(point(start+(end-start)*i/20),point(start+(end-start)*(i+1)/20),.19,color);
     }
   }
   function string(a,b,count,color,scale){
@@ -186,8 +186,8 @@ function buildTower(state,activePair){
           for(let j=0;j<=6;j++) points.push(mix(start,end,j/6));
         }
       }
-      for(const side of sides) cable(x+side*spread,height,z,sign*40,wire);
-      const spacerY = height-.0022*18**2;
+      for(const side of sides) cable(x+side*spread,height,z,sign*150,wire);
+      const spacerY = height-.00046*18**2;
       beam([x-spread,spacerY,z+sign*18],[x+spread,spacerY,z+sign*18],.33,steel);
     }
     if(tension){
@@ -309,7 +309,7 @@ function buildTower(state,activePair){
     }
     if(ground && (!single || sign===1)){
       const color = (single?ground.single:ground[side])==='OPGW'?glass:steel;
-      for(const end of sides) cable(tip[0],tip[1],0,end*40,color);
+      for(const end of sides) cable(tip[0],tip[1],0,end*150,color);
     }
     for(const [level,y] of [['upper',89],['lower',26]]){
       const intensity = state.lampUnits?.[level+(sign>0?'Supply':'Load')];
@@ -355,6 +355,35 @@ function draw(canvas,{parts,pole,targets,four},view){
     ctx.beginPath();
     for(const [x,y] of points) ctx.lineTo(x,y);
   }
+  const baseY=project([0,0,0])[1];
+  const horizon=baseY-scale*(10+view.pitch*.55);
+  const noise=x=>Math.sin(x*2.4)+.55*Math.sin(5*x)+.27*Math.cos(11*x)+.14*Math.sin(29*x)+.06*Math.cos(71*x);
+  for(const [i,color] of ['#a6bcc5','#78959a','#516f69','#586d45'].entries()){
+    ctx.beginPath();
+    ctx.moveTo(0,height);
+    for(let x=0;x<=width+1;x++){
+      const t=(x-width*(.5+view.panX))/(scale*13)+yaw*4+i*12;
+      ctx.lineTo(x,horizon+scale*(i*4-7+noise(t)*2+noise(t*13)*.24));
+    }
+    ctx.lineTo(width,height);
+    ctx.fillStyle=color;
+    ctx.fill();
+  }
+  const meadow=ctx.createLinearGradient(0,horizon+scale*7,0,baseY+scale*9);
+  meadow.addColorStop(0,'#76844e00');
+  meadow.addColorStop(.42,'#869457');
+  meadow.addColorStop(1,'#a7a36c');
+  ctx.fillStyle=meadow;
+  ctx.fillRect(0,horizon+scale*7,width,height);
+  let seed=42;
+  function random(){seed=seed*16807%2147483647;return seed/2147483647}
+  for(let i=0;i<2800;i++){
+    const x=random()*width,y=baseY+(random()*23-7)*scale;
+    ctx.fillStyle=i%2?'#26361d33':'#fff3ac35';
+    ctx.fillRect(x,y,random()*scale,.75);
+  }
+  const gpu=root.renderSteel?.(ctx,parts,view,scale,width,height);
+  if(!gpu){
   function groundCircle(x,z,r,color){
     const points = [];
     for(let i=0;i<64;i++){
@@ -365,7 +394,7 @@ function draw(canvas,{parts,pole,targets,four},view){
     ctx.fillStyle = color;
     ctx.fill();
   }
-  groundCircle(0,0,25,'#54847720');
+
   groundCircle(0,0,23.5,'#c4d8c8');
   ctx.save();
   ctx.clip();
@@ -393,7 +422,8 @@ function draw(canvas,{parts,pole,targets,four},view){
   ctx.stroke();
   ctx.restore();
 
-  const projected = parts.map(part=>{
+  }
+  const projected = (gpu?parts.filter(p=>p.text):parts).map(part=>{
     const points = part.points.map(project);
     const depth = points.reduce((sum,p)=>sum+p[2],0)/points.length;
     return {part,points,depth};
@@ -447,6 +477,7 @@ function draw(canvas,{parts,pole,targets,four},view){
       ctx.stroke();
     }
   }
+  if(view.clean)return [];
   ctx.font = 'bold 11px system-ui';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -491,6 +522,7 @@ function mount(onString){
         <button type="button" aria-pressed="true">3D</button>
         <button type="button" aria-pressed="false">정면도</button>
       </div>
+      <button type="button" class="cleanView" aria-pressed="false">표시 숨기기</button>
       <span class="viewAngle"></span>
     </div>
     <div class="pinFrame">
@@ -510,7 +542,9 @@ function mount(onString){
   const angle = element.querySelector('.viewAngle');
   const [orbitButton,frontButton] = element.querySelectorAll('.viewSwitch button');
   const [left,right,reset,minus,plus] = tools.children;
-  const initial = {yaw:26,pitch:14,zoom:1,panX:0,panY:0,flat:false};
+  const clean=element.querySelector(".cleanView");
+  clean.onclick=()=>setView({clean:!view.clean});
+  const initial = {clean:false,yaw:34,pitch:9,zoom:1,panX:0,panY:0,flat:false};
   const view = {...initial};
   let model;
   let hits=[];
@@ -539,6 +573,10 @@ function mount(onString){
     }
     angle.textContent = view.flat ? '1호 → 2호 정방향' :
       '회전 '+(Math.round(view.yaw)%360)+'° · '+view.zoom.toFixed(1)+'배';
+    clean.hidden=view.flat;
+    clean.textContent=view.clean?'표시 켜기':'표시 숨기기';
+    clean.setAttribute('aria-pressed',String(view.clean));
+    element.classList.toggle('cleanModel',view.clean&&!view.flat);
     minus.disabled = view.zoom<=1;
     plus.disabled = view.zoom>=4;
     schedule();

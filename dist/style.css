@@ -226,3 +226,6 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
   font-size:14px; line-height:1.45; color:#503e14;
 }
 #applyUpdate { flex:none; min-height:44px; padding:8px 12px; background:#194a41; color:white }
+.towerViewer.cleanModel .pinLayer { display:none }
+.towerViewer .viewHeader { flex-wrap:wrap }
+.towerViewer .cleanView { font-size:12px; padding:5px 8px; min-height:32px }
