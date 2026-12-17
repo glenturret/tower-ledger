@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 118" fill="none" stroke-linejoin="round">
+<defs>
+  <linearGradient id="metal"><stop stop-color="#e9f6ff"/><stop offset=".45" stop-color="#accedf"/><stop offset="1" stop-color="#60798c"/></linearGradient>
+  <g id="arm">
+    <path d="M5 10 41 0 85 10 76 14 39 10 13 14Z" fill="#60798c" stroke="#102e41" stroke-width="2"/>
+    <path d="M5 10 41 0 85 10 13 14Z" fill="url(#metal)" stroke="#16364a" stroke-width="1.6"/>
+    <path d="M13 14 21 6 27 13 34 2 40 12 48 2 56 12 64 6 72 11" stroke="#294759" stroke-width="1.6"/>
+    <path d="M13 14v9m63-10v9" stroke="#103240" stroke-width="4"/>
+    <path d="M13 14v9m63-10v9" stroke="#76efe0" stroke-width="5" stroke-dasharray="1.6 1.6"/>
+  </g>
+  <g id="tower">
+    <path d="M23 106 37 51 39 12 53 9 54 51 68 104 53 109 38 104Z" fill="#244459" fill-opacity=".7" stroke="#102c3e" stroke-width="3"/>
+    <path d="M39 12 37 51 23 106 52 109 48 52 47 13Z" fill="#92b2c2" fill-opacity=".35" stroke="#d1e4ec" stroke-width="2"/>
+    <path d="M47 13 53 9 54 51 68 104 52 109 48 52Z" stroke="#6c95ac" stroke-width="2"/>
+    <path d="M39 12 47 30 37 51 49 69 28 87 52 109M47 13 38 30 48 52 33 67 50 89 23 106M33 67 49 69 58 65M28 87 50 89 63 84M48 52 58 65 50 89 68 104M54 51 49 69 63 84 52 109" stroke="#f7fcff" stroke-width="1.8"/>
+    <use href="#arm" transform="translate(15 1) scale(.66 .7)"/>
+    <use href="#arm" transform="translate(8 15) scale(.83 .88)"/>
+    <use href="#arm" transform="translate(2 34) scale(.96 .89)"/>
+    <use href="#arm" transform="translate(0 53) scale(1 .88)"/>
+    <path d="M18 110h10l-2-6h-6zM47 113h10l-2-6h-6zM63 107h10l-2-6h-6z" stroke="#183447" fill="#dbe6eb" stroke-width="2"/>
+  </g>
+</defs>
+<use href="#tower"/>
+</svg>

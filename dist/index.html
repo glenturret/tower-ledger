@@ -1,11 +1,15 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>철탑 기별대장</title><link rel="stylesheet" href="style.css?v=101"></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>테스트 · 철탑 기별대장</title><link rel="stylesheet" href="style.css?v=102"></head>
 <body><header><div class="brand"><span class="brandmark">⌁</span><div>철탑 기별대장<small id="versionBadge">버전 확인 중</small></div></div><button id="settingsBtn" class="quiet">설정·백업</button></header>
 <aside id="updateNotice" hidden>
   <span id="updateMessage" role="status"></span>
   <button id="applyUpdate" type="button">업데이트</button>
 </aside>
-<main><section id="linesView"><div class="eyebrow">TRANSMISSION LINE REGISTER</div><h1>나의 선로</h1><p class="subtitle">관리할 선로를 선택하세요.</p><a href="structure.html" style="display:flex;justify-content:space-between;background:#e1f1eb;color:#15594b;padding:14px 16px;border-radius:12px;text-decoration:none;font-weight:700;margin:12px 0 20px">송전탑 구조 및 명칭 <span>도면 보기 ›</span></a><div id="lineCards"></div></section><section id="listView" hidden><button id="linesBack" class="quiet">← 나의 선로</button><div class="eyebrow">나의 선로</div><h1 id="lineTitle">345kV 신남원-의령</h1>
+<main><section id="linesView"><div class="eyebrow">TRANSMISSION LINE REGISTER</div><h1>나의 선로</h1><p class="subtitle">관리할 선로를 선택하세요.</p><button type="button" id="skyOpen" aria-haspopup="dialog">위성지도 <span>카카오 · Esri ›</span></button>
+<dialog id="skyDialog" aria-labelledby="skyTitle">
+  <div><strong id="skyTitle">위성지도</strong><button id="skyClose" type="button">닫기 ×</button></div>
+</dialog>
+<a href="structure.html" style="display:flex;justify-content:space-between;background:#e1f1eb;color:#15594b;padding:14px 16px;border-radius:12px;text-decoration:none;font-weight:700;margin:12px 0 20px">송전탑 구조 및 명칭 <span>도면 보기 ›</span></a><div id="lineCards"></div></section><section id="listView" hidden><button id="linesBack" class="quiet">← 나의 선로</button><div class="eyebrow">나의 선로</div><h1 id="lineTitle">345kV 신남원-의령</h1>
 <fieldset id="lineVoltage"><legend>선로 전압</legend>
 <div class="segments">
 <label><input type="radio" name="lineVoltage" value="154"><span>154kV</span></label>
@@ -43,4 +47,61 @@
   <div id="pinRows"></div>
   <input id="pinFile" type="file" accept="image/*" hidden>
 </dialog>
-<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=101"></script><script src="three.min.js?v=101"></script><script src="steel.js?v=101"></script><script src="tower3d.js?v=101"></script><script src="scene.js?v=101"></script><script src="plate-ocr.js?v=101"></script><script src="app.js?v=101"></script></body></html>
+<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=102"></script><script src="three.min.js?v=102"></script><script src="steel.js?v=102"></script><script src="tower3d.js?v=102"></script><script src="scene.js?v=102"></script><script src="plate-ocr.js?v=102"></script><script src="app.js?v=102"></script><script>
+(()=>{
+  const panel=document.getElementById('skyDialog');
+  const button=document.getElementById('skyOpen');
+  button.onclick=()=>{
+    const frame=document.createElement('iframe');
+    frame.title='카카오 · Esri 위성지도';
+    frame.id='skyMapFrame';
+    frame.src='skyview.html?v=102';
+    panel.append(frame);
+    panel.showModal();
+    document.documentElement.classList.add('sky-active');
+  };
+  let editorFrame;
+  window.addEventListener('message',event=>{
+    if(!panel.open||event.origin!==location.origin)return;
+    const fromMap=event.source===document.getElementById('skyMapFrame')?.contentWindow;
+    const fromEditor=editorFrame&&event.source===editorFrame.contentWindow;
+    if((event.data?.type==='sky:edit'&&fromMap)||(event.data?.type==='sky:tower'&&fromEditor)){
+      const {lineId,tower}=event.data;
+      const line=LedgerModel.LINES.find(l=>l.id===lineId);
+      if(!line||!Number.isInteger(tower)||tower<(line.start??1)||tower>(line.end??line.count))return;
+      const target='index.html?'+new URLSearchParams({skyEditor:'1',lineId,tower});
+      if(editorFrame&&editorFrame.getAttribute('src')!==target){
+        editorFrame.remove();
+        editorFrame=null;
+      }
+      if(!editorFrame){
+        editorFrame=document.createElement('iframe');
+        editorFrame.id='skyEditorFrame';
+        editorFrame.title=tower+'호 철탑 3D';
+        editorFrame.src=target;
+        panel.append(editorFrame);
+      }else if(editorFrame.hidden){
+        editorFrame.hidden=false;
+        editorFrame.contentWindow.postMessage('sky:reopen',location.origin);
+      }
+    }
+    if(editorFrame&&event.source===editorFrame.contentWindow){
+      if(event.data==='sky:back'){
+        editorFrame.hidden=true;
+        void reload();
+      }
+      if(event.data==='sky:visible')editorFrame.hidden=false;
+    }
+  });
+  document.getElementById('skyClose').onclick=()=>panel.close();
+  panel.addEventListener('close',()=>{
+    if(editorFrame)void reload();
+    editorFrame?.remove();
+    editorFrame=null;
+    panel.querySelector('iframe')?.remove();
+    document.documentElement.classList.remove('sky-active');
+    button.focus({preventScroll:true});
+  });
+  window.addEventListener('pagehide',()=>{if(panel.open)panel.close()});
+})();
+</script></body></html>

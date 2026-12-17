@@ -229,3 +229,28 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 .towerViewer.cleanModel .pinLayer { display:none }
 .towerViewer .viewHeader { flex-wrap:wrap }
 .towerViewer .cleanView { font-size:12px; padding:5px 8px; min-height:32px }
+
+#skyOpen,#skyDialog>div{display:flex;align-items:center;justify-content:space-between;background:#135747;color:white;padding:12px 16px}
+#skyOpen{width:100%;border-radius:12px;font-size:17px;font-weight:700;min-height:52px}
+#skyOpen span{font-size:13px;font-weight:500}
+html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
+#skyDialog{width:100%;max-width:none;max-height:none;height:100vh;height:100dvh;margin:0;padding:0;border-radius:0;overflow:hidden;background:#f4f8f6}
+#skyDialog[open]{display:flex;flex-direction:column}
+#skyDialog>div{padding:calc(6px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left))}
+#skyClose{color:#104736;background:white;font-size:16px;min-height:44px;padding:8px 16px}
+#skyDialog iframe{border:0;flex:1;width:100%;min-height:0;margin-bottom:env(safe-area-inset-bottom)}
+#skyDialog #skyEditorFrame{position:absolute;inset:0;z-index:2;height:100%;background:#eef4f1;margin:0}
+#skyEditorFrame[hidden]{display:none}
+
+/* Only the dedicated map-entry document rearranges the tower view. */
+.sky-tower>header{display:none}
+.sky-tower main{padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#skyNav{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 0}
+#skyNav button,.sky-tower #linesBack{min-height:44px;font-size:15px;margin:0;padding:8px 12px}
+#skyLine{background:#135747;color:white;border-radius:12px}
+.sky-tower #equipmentHeading{margin:0 0 4px}
+.sky-tower #mainScene canvas{height:clamp(290px,calc(100dvh - 205px),540px)}
+.sky-tower #mainScene .pinLayer:not([hidden]){position:absolute;inset:0;grid-template-columns:auto auto;gap:0;padding:2px}
+.sky-tower #mainScene .pinButton{justify-self:start;padding:0 4px}
+.sky-tower #mainScene .pinButton:nth-child(even){justify-self:end}
+.sky-tower #linesBack{margin-top:5px}

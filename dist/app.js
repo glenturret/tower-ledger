@@ -1,5 +1,6 @@
 'use strict';
-const APP_VERSION=101,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=102,$=id=>document.getElementById(id),M=LedgerModel;
+const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
 let lineVoltages={};
@@ -13,7 +14,8 @@ let resetPending=false;
 const line=()=>M.LINES.find(l=>l.id===lineId),latest=p=>M.latest(scopedRecords(),lineId,tower,p),stamp=d=>new Date(d).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
 function toast(message){const el=$('toast'),dialogs=[...document.querySelectorAll('dialog[open]')],host=dialogs.at(-1)||document.body;if(el.parentElement!==host)host.append(el);el.textContent=message;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,5000);}
 function req(r){return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
-function transaction(stores,mode,action){return new Promise((resolve,reject)=>{const tx=db.transaction(stores,mode);action(tx);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('저장이 취소되었습니다.'));});}
+function transaction(stores,mode,action){
+  return new Promise((resolve,reject)=>{const tx=db.transaction(stores,mode);action(tx);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('저장이 취소되었습니다.'));});}
 async function reload(){
   records=(await req(db.transaction('records').objectStore('records').getAll())).map(M.migrate);
   const saved=await req(db.transaction('meta').objectStore('meta').get('circuitLayouts'));
@@ -353,7 +355,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersi
 $('exportBtn').onclick=()=>{const data={format:'tower-ledger',version:5,exportedAt:new Date().toISOString(),lines:M.LINES,records,circuitLayouts,lineVoltages};const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='철탑대장-전체선로-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);$('backupStatus').textContent='전체 선로 백업을 요청했습니다. 파일 앱에서 저장 여부를 확인하세요.';};
 $('importFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=M.validate(data);if(data.version<3&&!await ask('이전 백업 불러오기','이전 버전 백업은 345KV 신남원-의령에 연결됩니다.','계속'))return;const ids=new Set(records.map(r=>r.id)),add=incoming.filter(r=>!ids.has(r.id));if(!await confirmSave(add.length+'개 기록을 각 선로에 추가 (기존 기록 유지)'))return;const layouts={...validatedLayouts(data.circuitLayouts),...circuitLayouts};await transaction(['records','meta'],'readwrite',tx=>{add.forEach(r=>tx.objectStore('records').add(r));tx.objectStore('meta').put({key:'circuitLayouts',value:layouts});mergeVoltages(tx,data.lineVoltages,true);});await reload();toast(add.length+'개 기록을 불러왔습니다.');}catch(err){toast('불러오기 실패: '+err.message);}finally{e.target.value='';}};
 window.addEventListener('beforeunload',e=>{if(dirty&&$('editor').open){e.preventDefault();e.returnValue='';}});
-(async()=>{try{const open=indexedDB.open('tower-ledger-v1',1);open.onupgradeneeded=()=>{open.result.createObjectStore('records',{keyPath:'id'});open.result.createObjectStore('meta',{keyPath:'key'});};db=await req(open);await reload();}catch(err){toast('저장소를 열 수 없습니다. Safari 일반 모드에서 다시 열어주세요.');document.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);}})();
+(async()=>{try{const open=indexedDB.open('tower-ledger-v1',1);open.onupgradeneeded=()=>{open.result.createObjectStore('records',{keyPath:'id'});open.result.createObjectStore('meta',{keyPath:'key'});};db=await req(open);await reload();if(skyEditor)setupSkyTower();}catch(err){toast('저장소를 열 수 없습니다. Safari 일반 모드에서 다시 열어주세요.');document.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);}})();
 function photoBox(src,index,label){const box=document.createElement('div');box.className='photoitem';const img=document.createElement('img');img.src=src;img.alt=label;img.loading='lazy';const b=document.createElement('button');b.type='button';b.textContent='삭제';b.onclick=()=>{photos.splice(index,1);photoPositions.splice(index,1);photoAppliedAt.splice(index,1);dirty=true;renderPhotos();};box.append(img);if(['철탑 번호찰','표시찰','철탑 전경'].includes(part)){const time=document.createElement('small');time.className='photoAppliedTime';time.textContent=photoTimeLabel({photoAppliedAt},index);box.append(time);}box.append(b);return box;}
 function renderPositionPhotos(position,statusId,previewId,label){const items=photos.map((src,index)=>({src,index})).filter(item=>photoPositions[item.index]===position);$(statusId).textContent='현재 사진 '+items.length+'장';$(previewId).replaceChildren(...items.map(item=>photoBox(item.src,item.index,label+' 사진')));}
 const insulatorPhotoFields=insulatorSlots.flat().map(position=>{
@@ -742,6 +744,11 @@ function renderNumberPlatePhotos(){
 }
 
 function openTower(number){
+  if(skyEditor&&current==='listView'){
+    if(number===tower){history.back();return;}
+    parent.postMessage({type:'sky:tower',lineId,tower:number},location.origin);
+    return;
+  }
   if(!Number.isInteger(number)||number<(line().start??1)||number>(line().end??line().count))return;
   tower=number;
   $('modelPanel').hidden=false;
@@ -1064,4 +1071,56 @@ function renderStrengthReference({insulatorType,stringCount,stringArrangement}){
     source.textContent+=' · 원표에 330㎟ 단도체가 두 강도로 기재되어 있습니다.';
   }
   panel.append(source);
+}
+
+function setupSkyTower(){
+  const params=new URLSearchParams(location.search);
+  const selected=M.LINES.find(line=>line.id===params.get('lineId'));
+  if(!selected)return;
+  lineId=selected.id;
+  tower=Number(params.get('tower')||1);
+  if(!Number.isInteger(tower)||tower<(selected.start??1)||tower>(selected.end??selected.count))return;
+
+  document.body.classList.add('sky-tower');
+  const bar=document.createElement('nav');
+  bar.id='skyNav';
+  bar.innerHTML='<strong></strong><button type="button" id="skyLine">선로 정보</button>';
+  bar.firstElementChild.textContent=selected.name+' '+tower+'호';
+  $('back').textContent='← 위성지도';
+  bar.prepend($('back'));
+  $('towerView').prepend(bar,$('equipmentHeading'),$('modelPanel'),$('listPanel'));
+  $('linesBack').textContent='← '+tower+'호 철탑 3D';
+  history.scrollRestoration='manual';
+  history.replaceState({screen:'map'},'');
+  function display(screen){
+    if(screen==='map'){
+      parent.postMessage('sky:back',location.origin);
+      return;
+    }
+    parent.postMessage('sky:visible',location.origin);
+    if(screen==='line'){
+      show('listView');
+    }else{
+      $('modelPanel').hidden=false;
+      $('togglePins').setAttribute('aria-pressed','true');
+      $('togglePins').textContent='설비 버튼 숨기기';
+      mainScene.setView({flat:false,clean:false});
+      show('towerView');
+    }
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  function enter(screen){
+    history.pushState({screen},'');
+    display(screen);
+  }
+  $('back').onclick=$('linesBack').onclick=()=>history.back();
+  bar.querySelector('#skyLine').onclick=()=>enter('line');
+  window.addEventListener('popstate',event=>display(event.state?.screen||'map'));
+  window.addEventListener('message',event=>{
+    if(event.source===parent&&event.origin===location.origin&&event.data==='sky:reopen'){
+      mainScene.reset();
+      enter('tower');
+    }
+  });
+  enter('tower');
 }
