@@ -122,7 +122,6 @@ function setupProviders(lines) {
   const engines={}, ui=createSkyMap();
   const demoPoint={lat:37.5663,lng:126.9779};
   const containers={kakao:el('map'),esri:el('esriMap')};
-  const input=el('token');
   const names={kakao:'카카오 스카이뷰',esri:'Esri 위성지도'};
   let active, choice, initialized=false, retry=false;
   function configure(provider,force=false) {
@@ -134,14 +133,8 @@ function setupProviders(lines) {
     el('returnMap').hidden=!active;
     el('msg').textContent='';
     el('mapHelp').textContent=active?'현재 지도 위치를 이어서 봅니다.':'서울시청 주변에서 시작합니다. 한 손가락으로 이동하고 두 손가락으로 확대·축소하세요.';
-    el('domain').textContent=location.origin;
-    el('domain').parentElement.hidden=esri;
     el('esriTab').setAttribute('aria-pressed',String(esri));
     el('kakaoTab').setAttribute('aria-pressed',String(!esri));
-    input.value='';
-    input.disabled=esri||Boolean(engines.kakao&&!force);
-    input.parentElement.hidden=input.disabled;
-    el('kakaoKeyHelp').hidden=esri;
     go.textContent=names[choice]+' 열기';
   }
   function report(text){
@@ -150,7 +143,7 @@ function setupProviders(lines) {
     if(text){
       const button=document.createElement('button');
       button.textContent='Esri 다시 연결';
-      button.onclick=()=>openEsri(true);
+      button.onclick=()=>openProvider('esri',true);
       notice.append(button);
     }
   }
@@ -179,8 +172,7 @@ function setupProviders(lines) {
     el('changeMap').textContent=names[next]+' 전환';
     el('changeMap').onclick=()=>{
       if(engines[next])display(next);
-      else if(next==='esri')openEsri();
-      else configure(next);
+      else openProvider(next);
     };
   }
   async function load(id,key){
@@ -196,44 +188,42 @@ function setupProviders(lines) {
   el('plus').onclick=()=>ui.zoom(1);
   el('minus').onclick=()=>ui.zoom(-1);
   new ResizeObserver(()=>{if(!viewer.hidden)engines[active]?.resize();}).observe(el('mapArea'));
-  el('kakaoTab').onclick=()=>configure('kakao');
-  function openEsri(force=false){
-    configure('esri',force);
+  function openProvider(provider,force=false){
+    if(go.disabled)return;
+    configure(provider,force);
     form.requestSubmit(go);
   }
-  el('esriTab').onclick=()=>openEsri();
+  el('kakaoTab').onclick=()=>openProvider('kakao');
+  el('esriTab').onclick=()=>openProvider('esri');
   el('returnMap').onclick=()=>display(active);
   form.onsubmit=async event=>{
     event.preventDefault();
-    let key=input.value.trim();
-    if(go.disabled||(!input.disabled&&!key))return;
-    input.blur();
-    input.value='';
+    if(go.disabled)return;
+    let key='';
+    const provider=choice;
+    const replace=retry;
     const buttons=form.querySelectorAll('button');
     buttons.forEach(button=>button.disabled=true);
     el('msg').textContent='지도를 불러오는 중입니다…';
     let timer;
     try{
-      if(!engines[choice]||retry){
+      if(!engines[provider]||replace){
         const controller=new AbortController();
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject();},18000);});
         await Promise.race([(async()=>{
-          if(choice==='esri'){
-            const response=await fetch('esri-config.json',{cache:'no-store',signal:controller.signal});
-            if(!response.ok)throw Error('config');
-            const config=await response.json();
-            key=typeof config.apiKey==='string'?config.apiKey.trim():'';
-            if(!key)throw Error('config');
-          }
-          await load(choice,key);
+          const response=await fetch(provider+'-config.json',{cache:'no-store',signal:controller.signal});
+          if(!response.ok)throw Error('config');
+          const config=await response.json();
+          key=typeof config.apiKey==='string'?config.apiKey.trim():'';
+          if(!key)throw Error('config');
+          await load(provider,key);
         })(),timeout]);
       }
-      display(choice,key,retry);
+      display(provider,key,replace);
     }catch{
-      configure(choice,true);
-      el('msg').textContent=choice==='esri'
-        ?'Esri에 연결하지 못했습니다. 운영 배포 설정을 확인해주세요.'
-        :names[choice]+' 연결에 실패했습니다. 키와 등록 주소를 확인해주세요.';
+      // The user can retry or return to the other map, without typing credentials.
+      configure(provider,provider==='esri'&&replace);
+      el('msg').textContent=names[provider]+'에 연결하지 못했습니다. 다시 시도하거나 다른 지도를 선택해주세요.';
     }finally{
       clearTimeout(timer);
       buttons.forEach(button=>button.disabled=false);
