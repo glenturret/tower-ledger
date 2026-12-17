@@ -165,7 +165,7 @@ function setupProviders(lines) {
     ui.use(engines[id]);
     if(!initialized){
       const locations=setupLocations(ui,lines);
-      setupSearch(ui,locations);
+      setupSearch(ui,locations,ensureKakao);
       initialized=true;
       locateUser(true);
     }
@@ -176,15 +176,34 @@ function setupProviders(lines) {
       else openProvider(next);
     };
   }
-  async function load(id,key){
-    if(id==='esri'){
-      if(!window.L)await loadSkyScript('vendor/leaflet/leaflet.js');
-      if(!window.L.esri)await loadSkyScript('vendor/esri-leaflet/esri-leaflet.js');
-      if(!window.L.esri.Vector)await loadSkyScript('vendor/esri-leaflet-vector/esri-leaflet-vector.js');
-    }else{
+  async function configKey(id,signal){
+    const response=await fetch(id+'-config.json',{cache:'no-store',signal});
+    if(!response.ok)throw Error('config');
+    const config=await response.json();
+    const key=typeof config.apiKey==='string'?config.apiKey.trim():'';
+    if(!key)throw Error('config');
+    return key;
+  }
+  async function loadEsri(){
+    if(!window.L)await loadSkyScript('vendor/leaflet/leaflet.js');
+    if(!window.L.esri)await loadSkyScript('vendor/esri-leaflet/esri-leaflet.js');
+    if(!window.L.esri.Vector)await loadSkyScript('vendor/esri-leaflet-vector/esri-leaflet-vector.js');
+  }
+  let kakaoReady;
+  function ensureKakao(){
+    if(window.kakao?.maps?.services?.Places&&window.kakao.maps.Map)return Promise.resolve();
+    if(kakaoReady)return kakaoReady;
+    const controller=new AbortController();
+    let timer;
+    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('Kakao timeout'));},14000);});
+    const ready=(async()=>{
+      const key=await configKey('kakao',controller.signal);
       await loadSkyScript('https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey='+encodeURIComponent(key));
       await new Promise(resolve=>window.kakao.maps.load(resolve));
-    }
+      if(!window.kakao.maps.services?.Places||!window.kakao.maps.Map)throw Error('Kakao SDK');
+    })();
+    kakaoReady=Promise.race([ready,timeout]).catch(error=>{kakaoReady=null;throw error;}).finally(()=>clearTimeout(timer));
+    return kakaoReady;
   }
   const locate=el('myLocation'), locationStatus=el('locationStatus');
   let locationMarker, locationMessageTimer, autoMoveCancelled=false;
@@ -271,12 +290,12 @@ function setupProviders(lines) {
         const controller=new AbortController();
         const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject();},18000);});
         await Promise.race([(async()=>{
-          const response=await fetch(provider+'-config.json',{cache:'no-store',signal:controller.signal});
-          if(!response.ok)throw Error('config');
-          const config=await response.json();
-          key=typeof config.apiKey==='string'?config.apiKey.trim():'';
-          if(!key)throw Error('config');
-          await load(provider,key);
+          if(provider==='kakao'){
+            await ensureKakao();
+          }else{
+            key=await configKey('esri',controller.signal);
+            await loadEsri();
+          }
         })(),timeout]);
       }
       display(provider,key,replace);
@@ -289,5 +308,5 @@ function setupProviders(lines) {
       buttons.forEach(button=>button.disabled=false);
     }
   };
-  configure('kakao');
+  configure('esri');
 }

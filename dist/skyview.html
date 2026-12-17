@@ -72,11 +72,11 @@ aside{justify-items:end}
 <form autocomplete="off">
 <h1>위성지도 선택</h1>
 <div id="providers" role="group" aria-label="지도 선택">
-  <button type="button" id="kakaoTab" aria-pressed="true">카카오 스카이뷰</button>
-  <button type="button" id="esriTab" aria-pressed="false">Esri 위성지도</button>
+  <button type="button" id="esriTab" aria-pressed="true">Esri 위성지도</button>
+  <button type="button" id="kakaoTab" aria-pressed="false">카카오 스카이뷰</button>
 </div>
 <p id="mapHelp"></p>
-<button id="go" type="submit">스카이뷰 열기</button>
+<button id="go" type="submit">Esri 위성지도 열기</button>
 <p id="msg" role="status"></p>
 <button id="returnMap" type="button" hidden>이전 지도로 돌아가기</button>
 </form>
@@ -118,16 +118,16 @@ aside{justify-items:end}
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=107"></script>
+<script src="model.js?v=108"></script>
 <script src="sky-coord-backup.js"></script>
 <script src="sky-locations.js?v=4"></script>
-<script src="sky-providers.js?v=107"></script>
+<script src="sky-providers.js?v=108"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({
   id,name,first:start??1,last:end??count
 }));
-function setupSearch(map,locations){
+function setupSearch(map,locations,ensureKakao){
   const placeQuery=document.querySelector('#placeQuery');
   const placeButton=document.querySelector('#placeButton');
   const select=document.querySelector('#lineSelect');
@@ -149,18 +149,23 @@ function setupSearch(map,locations){
       if(mode.getAttribute('aria-controls')==='towerSearch'&&number.value)number.oninput();
     };
   }
-  function searchPlaces(){
+  async function searchPlaces(){
     const query=placeQuery.value.trim();
-    if(!query)return;
-    if(!window.kakao?.maps?.services?.Places){
-      found.replaceChildren(Object.assign(document.createElement('div'),{textContent:'장소 검색은 카카오 스카이뷰를 한 번 연 뒤 사용할 수 있습니다.'}));
+    const request=++searchRequest;
+    if(!query){found.replaceChildren();return;}
+    const note=textContent=>found.replaceChildren(Object.assign(document.createElement('div'),{textContent}));
+    if(!window.kakao?.maps?.services?.Places)note('장소 검색을 준비하는 중입니다…');
+    try{
+      await ensureKakao();
+    }catch{
+      if(request===searchRequest)note('장소 검색에 연결하지 못했습니다. 잠시 후 다시 검색해 주세요.');
       return;
     }
-    const places=new kakao.maps.services.Places();
-    const request=++searchRequest;
+    if(request!==searchRequest)return;
+    const places=new window.kakao.maps.services.Places();
     places.keywordSearch(query,(data,status)=>{
       if(request!==searchRequest)return;
-      if(status!==kakao.maps.services.Status.OK){
+      if(status!==window.kakao.maps.services.Status.OK){
         found.replaceChildren(Object.assign(document.createElement('div'),{textContent:'검색 결과가 없습니다.'}));
         return;
       }
