@@ -185,6 +185,55 @@ function setupProviders(lines) {
       await new Promise(resolve=>window.kakao.maps.load(resolve));
     }
   }
+  const locate=el('myLocation'), locationStatus=el('locationStatus');
+  let locationMarker, locationMessageTimer;
+  function showLocationStatus(message, temporary=false){
+    clearTimeout(locationMessageTimer);
+    locationStatus.textContent=message;
+    if(temporary)locationMessageTimer=setTimeout(()=>{locationStatus.textContent='';},5000);
+  }
+  locate.onclick=()=>{
+    if(locate.disabled||!active)return;
+    if(!navigator.geolocation){
+      showLocationStatus('이 브라우저에서는 현재 위치를 사용할 수 없습니다.');
+      return;
+    }
+    const finish=()=>{
+      locate.disabled=false;
+      locate.removeAttribute('aria-busy');
+    };
+    const failed=error=>{
+      finish();
+      const message=error?.code===1?'위치 접근이 꺼져 있습니다. 휴대폰 설정에서 위치 권한을 확인해 주세요.'
+        :error?.code===3?'현재 위치를 찾는 데 시간이 걸립니다. 하늘이 보이는 곳에서 다시 눌러주세요.'
+        :'현재 위치를 확인하지 못했습니다. 잠시 후 다시 눌러주세요.';
+      showLocationStatus(message);
+    };
+    locate.disabled=true;
+    locate.setAttribute('aria-busy','true');
+    showLocationStatus('현재 위치를 확인하는 중입니다…');
+    try{
+      navigator.geolocation.getCurrentPosition(({coords})=>{
+        try{
+          const point={lat:coords.latitude,lng:coords.longitude};
+          if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng)){
+            failed({code:2});
+            return;
+          }
+          locationMarker?.setMap(null);
+          const dot=document.createElement('span');
+          dot.className='my-location-dot';
+          dot.setAttribute('role','img');
+          dot.setAttribute('aria-label','내 현재 위치');
+          locationMarker=ui.overlay(point,dot,5);
+          const level=ui.getLevel();
+          if(coords.accuracy<=200&&level>4)ui.zoom(level-4);
+          ui.setCenter(point);
+          showLocationStatus(coords.accuracy>200?'대략적인 내 위치입니다.':'내 위치로 이동했습니다.',true);
+        }finally{finish();}
+      },failed,{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+    }catch{failed({code:2});}
+  };
   el('plus').onclick=()=>ui.zoom(1);
   el('minus').onclick=()=>ui.zoom(-1);
   new ResizeObserver(()=>{if(!viewer.hidden)engines[active]?.resize();}).observe(el('mapArea'));

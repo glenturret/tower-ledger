@@ -51,6 +51,12 @@ button:disabled{opacity:.65}#msg{color:#943c17}
 #found button{color:#105f4e}
 aside{position:absolute;z-index:10;top:12px;right:max(12px,env(safe-area-inset-right));display:grid;gap:4px}
 aside button{width:46px;height:46px;margin:0;background:white;color:#134d40;box-shadow:0 2px 9px #173c3333;font-size:24px;padding:0}
+aside{justify-items:end}
+#myLocation{width:76px;padding:0 6px;font-size:13px;white-space:nowrap}
+#myLocation:disabled{opacity:.7}
+#locationStatus{max-width:min(230px,72vw);margin:0;padding:7px 9px;border-radius:8px;background:white;color:#153b33;font-size:13px;box-shadow:0 1px 7px #0003}
+#locationStatus:empty{display:none}
+.my-location-dot{display:block;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#176cff;box-shadow:0 0 0 3px #176cff55;box-sizing:border-box;pointer-events:none}
 .tower-pin{display:flex;align-items:center;flex-direction:column;width:82px;margin:0;padding:0;background:none;touch-action:manipulation;filter:drop-shadow(0 2px 2px #001a29aa)}
 .tower-pin img{width:74px;height:97px;filter:drop-shadow(0 0 2px white);-webkit-user-drag:none}
 .tower-pin span{background:#123a35;color:white;border:2px solid white;padding:3px 10px;border-radius:16px;font-size:15px;white-space:nowrap}
@@ -109,13 +115,13 @@ aside button{width:46px;height:46px;margin:0;background:white;color:#134d40;box-
 <div id="esriMap" aria-label="Esri 위성지도" hidden></div>
 <button id="changeMap" type="button"></button>
 <div id="mapNotice" role="status"></div>
-<aside><button id="plus" aria-label="확대">＋</button><button id="minus" aria-label="축소">−</button></aside>
+<aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=104"></script>
+<script src="model.js?v=105"></script>
 <script src="sky-coord-backup.js"></script>
 <script src="sky-locations.js?v=4"></script>
-<script src="sky-providers.js?v=104"></script>
+<script src="sky-providers.js?v=105"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({
