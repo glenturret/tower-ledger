@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>송전탑 구조 및 명칭 · 철탑 기별대장</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f3;color:#153831;font:16px/1.5 system-ui,sans-serif;word-break:keep-all}header{background:#12362f;color:white}main,header div{max-width:990px;margin:auto;padding:16px}a{color:inherit;text-decoration:none;font-size:14px}h1{font-size:25px;margin:8px 0 0}button{cursor:pointer;font:inherit;color:inherit;border:0;background:white;border-radius:9px;padding:10px 6px}nav{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:14px}nav button[aria-pressed=true]{background:#116854;color:white}article{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}figure{margin:0;background-color:white;background-image:radial-gradient(#cddad8 .7px,transparent .8px);background-size:14px 14px;border:1px solid #dae5e0;border-radius:15px;align-self:start}svg{display:block;width:100%;height:auto}h2{font-size:20px;margin:0 0 8px}p{margin:6px 0;font-size:14px;color:#49655f}#keys{display:grid;grid-template-columns:1fr 1fr;gap:5px}#keys button{display:flex;align-items:center;text-align:left;font-size:14px;line-height:1.25;gap:6px;min-height:45px}b{background:#185e55;color:white;padding:4px;border-radius:50%;min-width:24px;text-align:center;font-size:12px}#keys [aria-pressed=true]{box-shadow:inset 0 0 0 2px #d85b1e;background:#fff3e7}#keys [aria-pressed=true] b{background:#b9420b}#info{padding:12px;border-left:4px solid #da601d;background:#fff;margin:10px 0;min-height:80px}small{color:#526c66}g[role]{cursor:pointer}g[role]:focus{outline:2px dotted #b9420b}footer{font-size:13px;color:#56716a;margin:16px 0}
+@media(max-width:680px){main{padding:10px}article{display:block}nav button{font-size:14px;padding:10px 0}nav{gap:3px;margin-bottom:8px}svg{max-height:44vh}h2{margin-top:8px;font-size:17px}#info{margin:6px 0;padding:8px;min-height:0}header div{padding:9px 14px}h1{font-size:21px;margin-top:2px}}
+</style>
+<header><div><a href="./">‹ 철탑 기별대장</a><h1>송전탑 구조 및 명칭</h1></div></header>
+<main><nav aria-label="도면 선택"></nav><article><figure><svg viewBox="0 0 400 408" aria-label="송전탑 부재 위치도"></svg></figure>
+<section><h2></h2><p>도면 번호나 부재 이름을 눌러 위치를 확인하세요.</p><div id="info" aria-live="polite"></div><div id="keys"></div></section></article>
+<footer>제공 도면을 재구성한 학습용 개념도입니다. 치수와 비율은 실제 철탑에 따라 다릅니다.<br>복재는 사재와 수평재를, 기초재는 주각재·앵커재·주각연장재를 가리킵니다.</footer></main>
+<script>
+const $=s=>document.querySelector(s);
+function lattice(rows){
+ let d='';
+ for(let i=1;i<rows.length;i++){
+  const [y,a]=rows[i-1],[z,b]=rows[i];
+  d+='M'+(200-a)+' '+y+'H'+(200+a)+'L'+(200-b)+' '+z+'H'+(200+b)+'Z M'+(200+a)+' '+y+'L'+(200+b)+' '+z+'M'+(200-a)+' '+y+'L'+(200-b)+' '+z;
+ }
+ return d;
+}
+function arms(y,w,r,h){
+ let d='';
+ for(const sign of [-1,1]){
+  const x=200+r*sign,t=200+w*sign;
+  d+='M'+x+' '+(y-h)+'L'+t+' '+y+'H'+x+'L'+(x+t)/2+' '+(y-h/2)+'V'+y;
+ }
+ return d;
+}
+const plans='M110 16H290V102H110Z M200 16L290 59L200 102L110 59Z M120 126H280V286H120Z M120 126L160 166H240L280 126M160 166V246H240V166M120 286L160 246M240 246L280 286M120 206L200 126L280 206L200 286Z M160 126V166M200 126V166M240 126V166M120 206H160M240 206H280M160 246V286M200 246V286M240 246V286M120 166H160M240 166H280M120 246H160M240 246H280 M160 310H240V390H160Z M160 310L240 390M240 310L160 390';
+const pages=[
+['전체','송전탑 정면도',lattice([[30,10],[52,10],[73,10],[96,11],[120,11],[145,12],[168,12],[198,16],[226,21],[256,27],[290,34],[321,41]])+arms(40,52,10,10)+arms(75,66,10,18)+arms(122,79,11,21)+arms(168,69,12,20)+'M159 321L148 361H161L200 321L239 361H252L241 321M154 340H181L159 321M246 340H219L241 321M133 361H267M144 361V384H137V392H170V384H163V361M237 361V384H230V392H263V384H256V361',[
+['철탑정부','철탑의 가장 높은 부분입니다.',200,30],['가공지선용 암주재','가공지선을 지지하는 상단 암의 주요 부재입니다.',161,37],['암주재','전선 쪽으로 돌출된 암의 주된 부재입니다.',253,122,'Arm Post'],['암조재','암 끝과 탑체 위쪽을 잇는 경사 부재입니다.',155,157,'Arm Tie'],['주주재','탑체 모서리를 따라 이어지는 주된 부재입니다.',221,226,'Main Post'],['사재','탑체 면을 대각선으로 잇습니다.',186,280],['수평재','주주재 사이를 가로로 연결합니다.',226,290],['기초','철탑 다리 아래에서 하중을 지반으로 전달합니다.',154,384]]],
+['탑정','철탑정부와 가공지선 암',lattice([[57,28],[106,28],[161,28],[216,28],[288,28],[361,28]])+'M67 57H333L228 106M67 57L172 106M118 57V81L172 57M282 57V81L228 57M172 38V21H228V38M172 161L89 216H172M228 161L311 216H228M269 189V216L228 161M131 189V216L172 161M228 57L289 111L333 57M228 106L289 111M258 84L308 87',[
+['철탑정부','정상부에 판이 있으면 철탑정판이라고 합니다.',200,57],['가공지선 탑체폭','가공지선 높이에서 잰 탑체의 폭입니다.',200,21],['가공지선용 암주재','탑체에서 가공지선 설치점까지 이어집니다.',89,57],['암재용 보조재','가공지선 암 내부를 보강합니다.',118,72],['암 지지재','암의 돌출부를 지지합니다.',311,84],['지지재평면수평재','지지재 평면 내부를 가로지릅니다.',282,86],['지지재연결재','지지재와 탑체 쪽을 연결합니다.',260,109],['주주재','탑체의 바깥 모서리를 이룹니다.',172,286,'Main Post']]],
+['암','암 정면과 평면',lattice([[58,25],[113,25],[170,25]])+arms(113,138,25,55)+'M61 255L175 219H225L339 255L225 291H175Z M175 219V291L225 219V291Z M118 237V273L175 219M282 237V273L225 219M90 246V264M310 246V264M166 318H234V386H166Z M166 318L234 386M234 318L166 386',[
+['암조재','위쪽 탑체와 암 끝을 잇는 경사재입니다.',113,88,'Arm Tie'],['암주재','암의 아래쪽을 따라 뻗는 주부재입니다.',276,113,'Arm Post'],['암조재 평면수평재','암조재 평면의 양쪽을 연결합니다.',118,251],['암대각재','암 평면을 대각선으로 가로지릅니다.',253,246],['암용 보조재','암의 작은 구획을 보강합니다.',310,255],['암주재 연결 정면수평재','암주재가 만나는 탑체 정면의 수평재입니다.',200,291],['암주재 연결 측면수평재','암주재가 만나는 탑체 측면의 수평재입니다.',225,275],['암조재 대각재','암조재 연결 평면 내부를 대각선으로 잇습니다.',183,335],['암조재 연결 측면수평재','아래 상세도에서 좌우 변에 해당합니다.',234,350],['암조재 연결 정면수평재','아래 상세도에서 정면 쪽 변입니다.',192,386]]],
+['탑체','탑체의 부재와 연결부',lattice([[26,40],[103,52],[186,64],[278,79],[381,94]])+'M144 26H133V103H134M142 101H154M142 106H154M246 101H258M246 106H258M135 186L166 164V186M265 186L234 164V186M121 278L160 254V278M279 278L240 254V278M183 278L191 268H209L217 278L209 288H191Z M114 329H155V353M286 329H245V353M106 381L155 353M294 381L245 353',[
+['절간','위아래 절점 사이의 한 구간입니다.',133,62],['절점','여러 부재가 만나는 지점입니다.',252,103],['연결부','주주재 등이 이어지는 접합부입니다.',148,106,'Joint'],['주주재','탑체 모서리를 따라 이어지는 부재입니다.',261,164,'Main Post'],['사재','서로 다른 높이의 절점을 대각선으로 잇습니다.',175,164,'Diagonal Member'],['수평재','같은 높이의 절점을 가로로 잇습니다.',230,186,'Horizontal Member'],['거싯 플레이트','여러 부재를 한곳에 연결하는 접합판입니다.',200,278,'Gusset Plate'],['사재용 보조재','사재의 중간 부분을 보강합니다.',240,267],['주주재용 보조재','주주재 중간과 안쪽 부재를 잇습니다.',133,329],['수직보조재','보조재 사이를 수직으로 잇습니다.',245,341]]],
+['평면','수평 단면과 보강재',plans,[
+['대변재','평면에서 서로 마주 보는 변 사이를 잇는 부재입니다.',245,38],['대변보조재','대변재를 보강하는 짧은 부재입니다.',160,145],['측면수평재','가운데 도면에서 오른쪽 외곽 변입니다.',280,222],['정면수평재','가운데 도면의 아래쪽 외곽 변입니다.',186,286],['내측수평재','원도 ① · 외곽 안쪽에 배치되는 수평재입니다.',160,210],['내측수평보조재','원도 ② · 외측과 내측 수평재 사이를 잇습니다.',261,206],['대각재(사재)','아래 평면에서 모서리를 대각선으로 잇습니다.',183,333,'Diagonal Member']]],
+['기초','다리와 기초 단면','M118 27H282L309 202H289L200 76L111 202H91Z M118 27L200 76L282 27M110 77H166V56M290 77H234V56M103 127H164L110 77M297 127H236L290 77M95 176H129L103 127M305 176H271L297 127M65 202H335M85 202L70 357H57V385H151V357H132L117 202ZM283 202L268 315H249V342H351V315H332L317 202ZM101 202V375M83 375H120M290 202L300 331H324M273 331H300M287 342L300 331L313 342M101 212V233M299 212V233M101 224H299M64 212L74 202M76 212L86 202M324 212L334 202M140 309L166 263L188 287Z M166 263L159 301M166 263L193 246L217 264L188 287M193 246L188 287M202 134L226 171L203 182Z',[
+['내측보조재','왼쪽 아래 별도 상세도에 표시한 다리 안쪽 보강재입니다.',163,279,'Back Bracing'],['사재용 수평보조재','원도 ③ · 다리의 사재와 바깥 부재 사이를 수평으로 잇습니다.',270,127],['처짐방지용 보강재','중앙 삼각형 상세도에 표시한 보강 부재입니다.',213,158],['지표면','기초가 지면과 만나는 기준선입니다.',78,202,'G.L.'],['근개폭','양쪽 다리의 중심 사이를 잰 수평 거리입니다.',200,224],['주각재','철탑 다리와 기초를 연결하는 부재입니다.',292,233],['주체부','지면 아래에서 기초의 몸체를 이루는 부분입니다.',324,268],['상판부','기초 하단에서 넓게 뻗은 바닥판입니다.',338,324],['앵커재','주각재를 기초 안에 고정합니다.',300,331,'Anchorage'],['주각연장재','왼쪽 기초 안에서 주각재를 연장하는 부재입니다.',101,323,'Post Extension'],['앵커블록','연장재 하단에 배치한 정착부입니다.',101,375],['콘크리트','기초 몸체와 바닥판을 이루는 재료입니다.',73,368]]]
+];
+const nav=$('nav'),keys=$('#keys'),svg=$('svg');
+let page=0;
+function select(i){
+ const [name,desc,x,y,en]=pages[page][3][i];
+ $('#info').innerHTML='<strong>'+name+'</strong> '+(en?'<small>'+en+'</small>':'')+'<p>'+desc+'</p>';
+ [...keys.children].forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
+ svg.querySelectorAll('g').forEach(g=>{
+  const active=+g.dataset.i===i;
+  g.setAttribute('aria-pressed',active);
+  g.setAttribute('color',active?'#c64a0d':'#185e55');
+  g.querySelector('path').setAttribute('stroke-width',active?2.5:1);
+  g.querySelector('circle').setAttribute('r',active?7:3);
+  if(active)g.querySelector('circle').setAttribute('stroke-width',2);
+ });
+}
+function show(i){
+ page=i;
+ const [,title,path,items]=pages[i];
+ $('h2').textContent=title;
+ [...nav.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+ keys.replaceChildren();
+ svg.innerHTML='<path d="'+path+'" fill="none" stroke="#24434c" stroke-width="1.7" stroke-linejoin="round"/>';
+ const sides=[[],[]];
+ items.forEach(([name,desc,x,y],k)=>{
+   const b=document.createElement('button');
+   b.innerHTML='<b>'+(k+1)+'</b>'+name;
+   b.onclick=()=>select(k);keys.append(b);
+   sides[+(x>200)].push({k,name,x,y});
+ });
+ sides.forEach((list,right)=>{
+   list.sort((a,b)=>a.y-b.y);
+   list.forEach(({k,name,x,y},j)=>{
+     const u=right?377:23,v=26+356*j/Math.max(1,list.length-1);
+     svg.insertAdjacentHTML('beforeend','<g tabindex="0" role="button" aria-label="'+name+'" data-i="'+k+'"><path d="M'+x+' '+y+'L'+(right?353:47)+' '+v+'H'+u+'" fill="none" stroke="currentColor" stroke-dasharray="4 2"/><circle cx="'+x+'" cy="'+y+'" fill="currentColor" stroke="white"/><circle cx="'+u+'" cy="'+v+'" r="20" fill="currentColor"/><text x="'+u+'" y="'+(v+6)+'" text-anchor="middle" fill="white" font-size="17" font-weight="bold">'+(k+1)+'</text></g>');
+   });
+ });
+ svg.querySelectorAll('g').forEach(g=>{
+   g.onclick=()=>select(+g.dataset.i);
+   g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();g.onclick()}};
+ });
+ select(0);
+}
+pages.forEach(([name],i)=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);nav.append(b);
+});
+show(0);
+</script></html>

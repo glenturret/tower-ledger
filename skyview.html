@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="origin">
+<title>카카오 · Esri 위성지도</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f8f6;color:#173c33;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
+form{max-width:480px;margin:auto;padding:20px}h1{font-size:22px;margin:0}p{font-size:14px;color:#49655d}output,input,button{display:block;width:100%;border:1px solid #bdcfc7;border-radius:10px;font:inherit;padding:11px;margin:7px 0 16px}
+output{user-select:all;-webkit-user-select:all;background:#e2eeea;overflow-wrap:anywhere;font-size:14px}
+button{background:#135747;color:white;font-weight:bold;border:0;min-height:46px;cursor:pointer}
+button:disabled{opacity:.65}#msg{color:#943c17}
+#viewer{position:absolute;inset:0;overflow:hidden}
+#viewer:not([hidden]){display:flex;flex-direction:column}
+#mapArea{position:relative;flex:1;min-height:0}
+#map,#esriMap{position:absolute;inset:0;isolation:isolate}
+#map{touch-action:none}
+[hidden]{display:none!important}
+#providers{display:flex;gap:6px;margin:10px 0}
+#providers button{margin:0;font-size:15px;padding:6px 4px}
+#providers button[aria-pressed=false],#returnMap{background:#dfebe6;color:#164639}
+#changeMap{position:absolute;top:12px;left:10px;z-index:10;margin:0;width:auto;max-width:68%;padding:8px 10px;font-size:14px;background:white;color:#135747;box-shadow:0 2px 9px #173c3333}
+#mapNotice{position:absolute;bottom:32px;left:10px;right:10px;z-index:11;background:white;padding:8px;border-radius:10px}
+#mapNotice:empty{display:none}
+#mapNotice button{margin:6px 0 0}
+#esriMap .tower-pin{font-family:system-ui,sans-serif;line-height:1.55;color:white}
+#esriMap .leaflet-marker-icon{overflow:visible}
+#esriMap .leaflet-marker-icon img{max-width:none}
+#searchBox{max-height:68%;overflow-y:auto}
+#searchBox{padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#edf5f2}
+#searchModes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:7px}
+#register select{font:inherit;width:48%;min-height:42px}
+#register button{display:inline-block;width:auto;margin:4px 4px 0 0;padding:7px 12px}
+#register button[hidden]{display:none}
+#regStatus{margin:4px 0}
+.pick-dot{display:block;width:18px;height:18px;border:3px solid white;border-radius:50%;background:#df6231;box-shadow:0 0 0 2px #8b3417;pointer-events:none}
+#searchModes button{margin:0;padding:6px;background:#dce9e4;color:#21473d}
+#searchModes button[aria-pressed=true]{background:#135747;color:white}
+#placeSearch:not([hidden]),#towerSearch:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:7px;align-items:center}
+#towerSearch:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(124px,37%)}
+#placeQuery{min-width:0;width:100%;height:42px;margin:0;padding:0 9px;background:white;color:#143e34;font:inherit;border-radius:9px;border:1px solid #92b9ae}
+#placeButton{width:72px;height:42px;margin:0;padding:0;font-size:14px}
+#searchBox select,#towerNumber{min-width:0;width:100%;height:46px;margin:0;padding:0 9px;background:white;color:#143e34;font:inherit;border-radius:9px;border:1px solid #92b9ae}
+#towerNumber:disabled{background:#e2ebe8}
+#found{max-height:28vh;overflow:auto;overscroll-behavior:contain}
+#found:empty{display:none}
+#found>*{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;min-height:44px;padding:9px 12px;margin:0;background:white;border-radius:10px;box-shadow:0 2px 9px #132b2433;color:#354e48;font-size:14px}
+#found button{color:#105f4e}
+aside{position:absolute;z-index:10;top:12px;right:max(12px,env(safe-area-inset-right));display:grid;gap:4px}
+aside button{width:46px;height:46px;margin:0;background:white;color:#134d40;box-shadow:0 2px 9px #173c3333;font-size:24px;padding:0}
+.tower-pin{display:flex;align-items:center;flex-direction:column;width:82px;margin:0;padding:0;background:none;touch-action:manipulation;filter:drop-shadow(0 2px 2px #001a29aa)}
+.tower-pin img{width:74px;height:97px;filter:drop-shadow(0 0 2px white);-webkit-user-drag:none}
+.tower-pin span{background:#123a35;color:white;border:2px solid white;padding:3px 10px;border-radius:16px;font-size:15px;white-space:nowrap}
+.tower-pin:active span{background:#08765c}
+.tower-pin .pin-line{display:block;font-size:12px;font-weight:600}
+.tower-pin .pin-line[hidden]{display:none}
+#coordinateBackup{margin-top:8px}
+#coordinateBackup summary{cursor:pointer;padding:5px 0}
+#coordFile[hidden]{display:none}
+</style>
+</head>
+<body>
+<form autocomplete="off">
+<h1>위성지도 선택</h1>
+<div id="providers" role="group" aria-label="지도 선택">
+  <button type="button" id="kakaoTab" aria-pressed="true">카카오 스카이뷰</button>
+  <button type="button" id="esriTab" aria-pressed="false">Esri 위성지도</button>
+</div>
+<p id="mapHelp"></p>
+<label><span id="domainLabel">등록할 JavaScript SDK 도메인</span><output id="domain"></output></label>
+<label id="kakaoField">카카오 JavaScript 키<input type="password" id="token" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="테스트용 키 붙여넣기"></label>
+<label id="esriField" hidden>ArcGIS API 키<input type="password" id="esriKey" required disabled autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Esri 테스트용 키 붙여넣기"></label>
+<button id="go" type="submit">스카이뷰 열기</button>
+<p id="msg" role="status"></p>
+<button id="returnMap" type="button" hidden>이전 지도로 돌아가기</button>
+<p>키는 선택한 지도 서비스 요청에만 사용하며 지도를 닫으면 다시 입력해야 합니다.</p>
+</form>
+<div id="viewer" hidden>
+<div id="searchBox" role="search">
+  <div id="searchModes" role="group" aria-label="검색 방식">
+    <button type="button" aria-pressed="true" aria-controls="placeSearch">장소·주소 찾기</button>
+    <button type="button" aria-pressed="false" aria-controls="towerSearch">철탑 찾기</button>
+    <button type="button" aria-pressed="false" aria-controls="register">철탑 위치 등록</button>
+  </div>
+  <div id="placeSearch"><input id="placeQuery" type="search" enterkeyhint="search" autocomplete="off" placeholder="합천읍·합천읍사무소" aria-label="장소·주소 검색"><button id="placeButton" type="button">검색</button></div>
+  <div id="towerSearch" hidden><select id="lineSelect" aria-label="선로 선택"><option value="">선로 선택</option></select><input id="towerNumber" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="철탑 번호 입력" aria-label="철탑 번호 입력" disabled></div>
+  <div id="register" hidden>
+    <select id="regLine" aria-label="위치 등록 선로"></select>
+    <select id="regNumber" aria-label="위치 등록 철탑 번호" disabled></select>
+    <p id="regStatus" role="status">테스트할 선로와 번호를 선택하세요.</p>
+    <button id="pick" disabled>지도에서 위치 찍기</button>
+    <button id="confirmPoint" hidden>위치 확인</button>
+    <button id="savePoint" hidden>저장</button>
+    <button id="deletePoint" disabled>이 철탑 위치 삭제</button>
+    <button id="confirmDeletePoint" hidden>위치 삭제 확인</button>
+    <button id="cancelPoint" hidden>취소</button>
+    <details id="coordinateBackup">
+      <summary>좌표 백업·복원</summary>
+      <button id="exportCoords" type="button">좌표 내보내기</button>
+      <button id="chooseCoords" type="button">복원 파일 선택</button>
+      <input id="coordFile" type="file" accept=".json,application/json" hidden>
+      <p id="backupStatus" role="status"></p>
+      <button id="applyCoords" type="button" hidden>좌표 복원 적용</button>
+    </details>
+  </div>
+</div>
+<div id="found" aria-live="polite"></div>
+<div id="mapArea">
+<div id="map" aria-label="카카오 스카이뷰"></div>
+<div id="esriMap" aria-label="Esri 위성지도" hidden></div>
+<button id="changeMap" type="button"></button>
+<div id="mapNotice" role="status"></div>
+<aside><button id="plus" aria-label="확대">＋</button><button id="minus" aria-label="축소">−</button></aside>
+</div>
+</div>
+<script src="model.js?v=102"></script>
+<script src="sky-coord-backup.js"></script>
+<script src="sky-locations.js?v=4"></script>
+<script src="sky-providers.js"></script>
+<script>
+// Snapshot only the displayed names and managed number ranges, before loading the SDK.
+const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({
+  id,name,first:start??1,last:end??count
+}));
+function setupSearch(map,locations){
+  const placeQuery=document.querySelector('#placeQuery');
+  const placeButton=document.querySelector('#placeButton');
+  const select=document.querySelector('#lineSelect');
+  const number=document.querySelector('#towerNumber');
+  const found=document.querySelector('#found');
+  const byId=new Map();
+  let searchRequest=0;
+  const modes=document.querySelectorAll('#searchModes button');
+  for(const mode of modes){
+    mode.onclick=()=>{
+      if(mode.getAttribute('aria-controls')!=='register')locations.cancel();
+      ++searchRequest;
+      found.replaceChildren();
+      for(const button of modes){
+        const active=button===mode;
+        button.setAttribute('aria-pressed',String(active));
+        document.getElementById(button.getAttribute('aria-controls')).hidden=!active;
+      }
+      if(mode.getAttribute('aria-controls')==='towerSearch'&&number.value)number.oninput();
+    };
+  }
+  function searchPlaces(){
+    const query=placeQuery.value.trim();
+    if(!query)return;
+    if(!window.kakao?.maps?.services?.Places){
+      found.replaceChildren(Object.assign(document.createElement('div'),{textContent:'장소 검색은 카카오 키로 스카이뷰를 한 번 연 뒤 사용할 수 있습니다.'}));
+      return;
+    }
+    const places=new kakao.maps.services.Places();
+    const request=++searchRequest;
+    places.keywordSearch(query,(data,status)=>{
+      if(request!==searchRequest)return;
+      if(status!==kakao.maps.services.Status.OK){
+        found.replaceChildren(Object.assign(document.createElement('div'),{textContent:'검색 결과가 없습니다.'}));
+        return;
+      }
+      found.replaceChildren(...data.slice(0,5).map(item=>{
+        const row=document.createElement('button');
+        const address=item.road_address_name||item.address_name||'주소 미상';
+        const title=document.createElement('strong'),detail=document.createElement('span');
+        title.textContent=item.place_name;
+        detail.textContent=address;
+        row.append(title,detail);
+        row.type='button';
+        row.onclick=()=>{map.setCenter({lat:Number(item.y),lng:Number(item.x)});found.replaceChildren()};
+        return row;
+      }));
+    });
+  }
+  placeButton.onclick=searchPlaces;
+  placeQuery.onkeydown=event=>{if(event.key==='Enter')searchPlaces()};
+  function group(label,items){
+    const options=document.createElement('optgroup');
+    options.label=label;
+    for(const line of items){
+      options.append(new Option(line.name,line.id));
+      byId.set(line.id,line);
+    }
+    select.append(options);
+  }
+  group('나의 선로',lines);
+  select.onchange=()=>{
+    number.value='';
+    number.disabled=!select.value;
+    found.replaceChildren();
+  };
+  select.onchange();
+  number.onkeydown=event=>{
+    if(event.key==='Enter'&&!event.isComposing)number.blur();
+  };
+  number.oninput=()=>{
+    found.replaceChildren();
+    const line=byId.get(select.value);
+    const value=number.value.trim();
+    if(!line||!value)return;
+    const match=/^(\d+)\s*호?$/.exec(value);
+    const n=match?Number(match[1]):NaN;
+    if(!Number.isSafeInteger(n)||n<line.first||n>line.last){
+      const hint=document.createElement('div');
+      const range=line.first===line.last?line.first+'호':line.first+'~'+line.last+'호';
+      hint.textContent='이 선로의 철탑 번호는 '+range+'입니다.';
+      found.append(hint);
+      return;
+    }
+    const point=locations.point(line.id,n);
+    const row=document.createElement(point?'button':'div');
+    const label=document.createElement('strong'),status=document.createElement('span');
+    label.textContent=line.name+' · '+n+'호';
+    status.textContent=point?'지도에서 보기 ›':'위치 미등록';
+    row.append(label,status);
+    if(point){
+      row.type='button';
+      row.onclick=()=>{
+        number.blur();
+        locations.select(line.id,n);
+        map.setCenter(point);
+        found.replaceChildren();
+      };
+    }
+    found.append(row);
+  };
+  number.onfocus=()=>{if(number.value&&!found.childElementCount)number.oninput()};
+}
+setupProviders(lines);
+</script>
+</body></html>
