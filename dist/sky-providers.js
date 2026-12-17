@@ -68,19 +68,16 @@ function esriEngine(container,view,ui,key,report) {
   // Kakao levels decrease as the map zooms in. Leaflet zooms increase.
   const map=L.map(container,{zoomControl:false,minZoom:4,maxZoom:19,zoomAnimation:false});
   map.setView(view.center,19-view.level);
-  const tileLayer=L.esri.basemapLayer({
-    urlTemplate:'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    options:{
-      maxZoom:19,referrerPolicy:'origin',token:encodeURIComponent(key),
-      attribution:'Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-      attributionUrl:'https://static.arcgis.com/attribution/World_Imagery'
-    }
-  });
-  let received=false;
-  tileLayer.on('loading',()=>{received=false;});
-  tileLayer.on('tileload',()=>{received=true;report('');});
-  tileLayer.on('load',()=>{
-    if(!received)report('Esri 영상을 불러오지 못했습니다. 키의 베이스맵 권한, 참조 URL, 네트워크를 확인하세요.');
+  const tileLayer=L.esri.Vector.vectorBasemapLayer('arcgis/imagery',{apikey:key});
+  const reportError=()=>report('Esri 영상을 불러오지 못했습니다. Basemap Styles 권한과 참조 URL을 확인해주세요.');
+  tileLayer.on('load-error',reportError);
+  tileLayer.on('ready',()=>{
+    // Esri Leaflet Vector adds its MapLibre map immediately after this event.
+    queueMicrotask(()=>{
+      const engine=tileLayer._maplibreGL?.getMaplibreMap();
+      engine?.on('error',reportError);
+      engine?.once('load',()=>report(''));
+    });
   });
   tileLayer.addTo(map);
   map.on('zoomend',()=>ui.onZoom?.());
@@ -125,7 +122,7 @@ function setupProviders(lines) {
   const engines={}, ui=createSkyMap();
   const demoPoint={lat:37.5663,lng:126.9779};
   const containers={kakao:el('map'),esri:el('esriMap')};
-  const inputs={kakao:el('token'),esri:el('esriKey')};
+  const input=el('token');
   const names={kakao:'카카오 스카이뷰',esri:'Esri 위성지도'};
   let active, choice, initialized=false, retry=false;
   function configure(provider,force=false) {
@@ -136,15 +133,15 @@ function setupProviders(lines) {
     form.hidden=false;
     el('returnMap').hidden=!active;
     el('msg').textContent='';
-    el('domainLabel').textContent=esri?'ArcGIS 참조 URL':'등록할 JavaScript SDK 도메인';
     el('mapHelp').textContent=active?'현재 지도 위치를 이어서 봅니다.':'서울시청 주변에서 시작합니다. 한 손가락으로 이동하고 두 손가락으로 확대·축소하세요.';
-    el('domain').textContent=location.origin+(esri?'/':'');
-    for(const [id,input] of Object.entries(inputs)){
-      el(id+'Tab').setAttribute('aria-pressed',String(id===choice));
-      input.value='';
-      input.disabled=id!==choice||Boolean(engines[id]&&!force);
-      input.parentElement.hidden=input.disabled;
-    }
+    el('domain').textContent=location.origin;
+    el('domain').parentElement.hidden=esri;
+    el('esriTab').setAttribute('aria-pressed',String(esri));
+    el('kakaoTab').setAttribute('aria-pressed',String(!esri));
+    input.value='';
+    input.disabled=esri||Boolean(engines.kakao&&!force);
+    input.parentElement.hidden=input.disabled;
+    el('kakaoKeyHelp').hidden=esri;
     go.textContent=names[choice]+' 열기';
   }
   function report(text){
@@ -152,8 +149,8 @@ function setupProviders(lines) {
     notice.textContent=text;
     if(text){
       const button=document.createElement('button');
-      button.textContent='ArcGIS 키 다시 입력';
-      button.onclick=()=>configure('esri',true);
+      button.textContent='Esri 다시 연결';
+      button.onclick=()=>openEsri(true);
       notice.append(button);
     }
   }
@@ -180,12 +177,17 @@ function setupProviders(lines) {
     }
     const next=id==='esri'?'kakao':'esri';
     el('changeMap').textContent=names[next]+' 전환';
-    el('changeMap').onclick=()=>engines[next]?display(next):configure(next);
+    el('changeMap').onclick=()=>{
+      if(engines[next])display(next);
+      else if(next==='esri')openEsri();
+      else configure(next);
+    };
   }
   async function load(id,key){
     if(id==='esri'){
       if(!window.L)await loadSkyScript('vendor/leaflet/leaflet.js');
       if(!window.L.esri)await loadSkyScript('vendor/esri-leaflet/esri-leaflet.js');
+      if(!window.L.esri.Vector)await loadSkyScript('vendor/esri-leaflet-vector/esri-leaflet-vector.js');
     }else{
       await loadSkyScript('https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey='+encodeURIComponent(key));
       await new Promise(resolve=>window.kakao.maps.load(resolve));
@@ -195,11 +197,15 @@ function setupProviders(lines) {
   el('minus').onclick=()=>ui.zoom(-1);
   new ResizeObserver(()=>{if(!viewer.hidden)engines[active]?.resize();}).observe(el('mapArea'));
   el('kakaoTab').onclick=()=>configure('kakao');
-  el('esriTab').onclick=()=>configure('esri');
+  function openEsri(force=false){
+    configure('esri',force);
+    form.requestSubmit(go);
+  }
+  el('esriTab').onclick=()=>openEsri();
   el('returnMap').onclick=()=>display(active);
   form.onsubmit=async event=>{
     event.preventDefault();
-    const input=inputs[choice], key=input.value.trim();
+    let key=input.value.trim();
     if(go.disabled||(!input.disabled&&!key))return;
     input.blur();
     input.value='';
@@ -209,13 +215,25 @@ function setupProviders(lines) {
     let timer;
     try{
       if(!engines[choice]||retry){
-        const timeout=new Promise((_,reject)=>{timer=setTimeout(reject,18000);});
-        await Promise.race([load(choice,key),timeout]);
+        const controller=new AbortController();
+        const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject();},18000);});
+        await Promise.race([(async()=>{
+          if(choice==='esri'){
+            const response=await fetch('esri-config.json',{cache:'no-store',signal:controller.signal});
+            if(!response.ok)throw Error('config');
+            const config=await response.json();
+            key=typeof config.apiKey==='string'?config.apiKey.trim():'';
+            if(!key)throw Error('config');
+          }
+          await load(choice,key);
+        })(),timeout]);
       }
       display(choice,key,retry);
     }catch{
       configure(choice,true);
-      el('msg').textContent=names[choice]+' 연결에 실패했습니다. 키와 등록 주소를 확인해주세요.';
+      el('msg').textContent=choice==='esri'
+        ?'Esri에 연결하지 못했습니다. 운영 배포 설정을 확인해주세요.'
+        :names[choice]+' 연결에 실패했습니다. 키와 등록 주소를 확인해주세요.';
     }finally{
       clearTimeout(timer);
       buttons.forEach(button=>button.disabled=false);

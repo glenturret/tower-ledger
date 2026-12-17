@@ -6,6 +6,7 @@
 <meta name="referrer" content="origin">
 <title>카카오 · Esri 위성지도</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/esri-leaflet-vector/maplibre-gl.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f8f6;color:#173c33;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
 form{max-width:480px;margin:auto;padding:20px}h1{font-size:22px;margin:0}p{font-size:14px;color:#49655d}output,input,button{display:block;width:100%;border:1px solid #bdcfc7;border-radius:10px;font:inherit;padding:11px;margin:7px 0 16px}
@@ -71,11 +72,10 @@ aside button{width:46px;height:46px;margin:0;background:white;color:#134d40;box-
 <p id="mapHelp"></p>
 <label><span id="domainLabel">등록할 JavaScript SDK 도메인</span><output id="domain"></output></label>
 <label id="kakaoField">카카오 JavaScript 키<input type="password" id="token" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="테스트용 키 붙여넣기"></label>
-<label id="esriField" hidden>ArcGIS API 키<input type="password" id="esriKey" required disabled autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Esri 테스트용 키 붙여넣기"></label>
 <button id="go" type="submit">스카이뷰 열기</button>
 <p id="msg" role="status"></p>
 <button id="returnMap" type="button" hidden>이전 지도로 돌아가기</button>
-<p>키는 선택한 지도 서비스 요청에만 사용하며 지도를 닫으면 다시 입력해야 합니다.</p>
+<p id="kakaoKeyHelp">카카오 키는 현재 지도 세션의 요청에만 사용됩니다.</p>
 </form>
 <div id="viewer" hidden>
 <div id="searchBox" role="search">
@@ -115,10 +115,10 @@ aside button{width:46px;height:46px;margin:0;background:white;color:#134d40;box-
 <aside><button id="plus" aria-label="확대">＋</button><button id="minus" aria-label="축소">−</button></aside>
 </div>
 </div>
-<script src="model.js?v=102"></script>
+<script src="model.js?v=103"></script>
 <script src="sky-coord-backup.js"></script>
 <script src="sky-locations.js?v=4"></script>
-<script src="sky-providers.js"></script>
+<script src="sky-providers.js?v=103"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({
