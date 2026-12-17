@@ -83,8 +83,8 @@ aside{justify-items:end}
 <div id="viewer" hidden>
 <div id="searchBox" role="search">
   <div id="searchModes" role="group" aria-label="검색 방식">
-    <button type="button" aria-pressed="true" aria-controls="placeSearch">장소·주소 찾기</button>
     <button type="button" aria-pressed="false" aria-controls="towerSearch">철탑 찾기</button>
+    <button type="button" aria-pressed="true" aria-controls="placeSearch">장소·주소 찾기</button>
     <button type="button" aria-pressed="false" aria-controls="register">철탑 위치 등록</button>
   </div>
   <div id="placeSearch"><input id="placeQuery" type="search" enterkeyhint="search" autocomplete="off" placeholder="합천읍·합천읍사무소" aria-label="장소·주소 검색"><button id="placeButton" type="button">검색</button></div>
@@ -118,10 +118,10 @@ aside{justify-items:end}
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=105"></script>
+<script src="model.js?v=106"></script>
 <script src="sky-coord-backup.js"></script>
 <script src="sky-locations.js?v=4"></script>
-<script src="sky-providers.js?v=105"></script>
+<script src="sky-providers.js?v=106"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({
