@@ -120,7 +120,7 @@ function setupProviders(lines) {
   const form=document.querySelector('form');
   const viewer=el('viewer'), go=el('go'), notice=el('mapNotice');
   const engines={}, ui=createSkyMap();
-  const demoPoint={lat:37.5663,lng:126.9779};
+  const defaultPoint={lat:36.3,lng:127.8};
   const containers={kakao:el('map'),esri:el('esriMap')};
   const names={kakao:'카카오 스카이뷰',esri:'Esri 위성지도'};
   let active, choice, initialized=false, retry=false;
@@ -132,7 +132,7 @@ function setupProviders(lines) {
     form.hidden=false;
     el('returnMap').hidden=!active;
     el('msg').textContent='';
-    el('mapHelp').textContent=active?'현재 지도 위치를 이어서 봅니다.':'서울시청 주변에서 시작합니다. 한 손가락으로 이동하고 두 손가락으로 확대·축소하세요.';
+    el('mapHelp').textContent=active?'현재 지도 위치를 이어서 봅니다.':'위치 접근을 허용하면 현재 위치에서 시작합니다.';
     el('esriTab').setAttribute('aria-pressed',String(esri));
     el('kakaoTab').setAttribute('aria-pressed',String(!esri));
     go.textContent=names[choice]+' 열기';
@@ -149,7 +149,7 @@ function setupProviders(lines) {
   }
   function display(id,key,replace=false){
     const previous=engines[active];
-    const view=previous?{center:previous.center(),level:previous.level()}:{center:demoPoint,level:4};
+    const view=previous?{center:previous.center(),level:previous.level()}:{center:defaultPoint,level:12};
     form.hidden=true;
     viewer.hidden=false;
     notice.replaceChildren();
@@ -167,6 +167,7 @@ function setupProviders(lines) {
       const locations=setupLocations(ui,lines);
       setupSearch(ui,locations);
       initialized=true;
+      locateUser(true);
     }
     const next=id==='esri'?'kakao':'esri';
     el('changeMap').textContent=names[next]+' 전환';
@@ -186,13 +187,19 @@ function setupProviders(lines) {
     }
   }
   const locate=el('myLocation'), locationStatus=el('locationStatus');
-  let locationMarker, locationMessageTimer;
+  let locationMarker, locationMessageTimer, autoMoveCancelled=false;
+  const cancelAutoMove=()=>{autoMoveCancelled=true;};
+  for(const id of ['map','esriMap','plus','minus','found','pick']){
+    for(const event of ['pointerdown','wheel','click','keydown']){
+      el(id).addEventListener(event,cancelAutoMove,{capture:true,passive:true});
+    }
+  }
   function showLocationStatus(message, temporary=false){
     clearTimeout(locationMessageTimer);
     locationStatus.textContent=message;
     if(temporary)locationMessageTimer=setTimeout(()=>{locationStatus.textContent='';},5000);
   }
-  locate.onclick=()=>{
+  function locateUser(automatic=false){
     if(locate.disabled||!active)return;
     if(!navigator.geolocation){
       showLocationStatus('이 브라우저에서는 현재 위치를 사용할 수 없습니다.');
@@ -204,6 +211,7 @@ function setupProviders(lines) {
     };
     const failed=error=>{
       finish();
+      if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
       const message=error?.code===1?'위치 접근이 꺼져 있습니다. 휴대폰 설정에서 위치 권한을 확인해 주세요.'
         :error?.code===3?'현재 위치를 찾는 데 시간이 걸립니다. 하늘이 보이는 곳에서 다시 눌러주세요.'
         :'현재 위치를 확인하지 못했습니다. 잠시 후 다시 눌러주세요.';
@@ -220,6 +228,7 @@ function setupProviders(lines) {
             failed({code:2});
             return;
           }
+          if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
           locationMarker?.setMap(null);
           const dot=document.createElement('span');
           dot.className='my-location-dot';
@@ -227,13 +236,15 @@ function setupProviders(lines) {
           dot.setAttribute('aria-label','내 현재 위치');
           locationMarker=ui.overlay(point,dot,5);
           const level=ui.getLevel();
-          if(coords.accuracy<=200&&level>4)ui.zoom(level-4);
+          const targetLevel=coords.accuracy<=200?4:7;
+          if(level>targetLevel)ui.zoom(level-targetLevel);
           ui.setCenter(point);
           showLocationStatus(coords.accuracy>200?'대략적인 내 위치입니다.':'내 위치로 이동했습니다.',true);
         }finally{finish();}
-      },failed,{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+      },failed,{enableHighAccuracy:true,timeout:automatic?8000:12000,maximumAge:0});
     }catch{failed({code:2});}
-  };
+  }
+  locate.onclick=()=>locateUser();
   el('plus').onclick=()=>ui.zoom(1);
   el('minus').onclick=()=>ui.zoom(-1);
   new ResizeObserver(()=>{if(!viewer.hidden)engines[active]?.resize();}).observe(el('mapArea'));
