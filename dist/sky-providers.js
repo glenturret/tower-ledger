@@ -58,7 +58,7 @@ function kakaoEngine(container, view, ui) {
     attach({point,content,zIndex}) {
       const pin=content.classList.contains('tower-pin');
       const overlay=new api.CustomOverlay({map,position:coord(point),content,
-        clickable:pin,xAnchor:.5,yAnchor:pin ? .76 : .5,zIndex});
+        clickable:pin,xAnchor:.5,yAnchor:.5,zIndex});
       return {remove:()=>overlay.setMap(null),raise:z=>overlay.setZIndex(z)};
     }
   };
@@ -97,7 +97,7 @@ function esriEngine(container,view,ui,key,report) {
     attach({point,content,zIndex}) {
       const pin=content.classList.contains('tower-pin');
       const icon=L.divIcon({html:content,className:'sky-overlay',
-        iconSize:pin?[82,97]:[18,18],iconAnchor:pin?[41,97]:[9,9]});
+        iconSize:pin?[0,0]:[18,18],iconAnchor:pin?[0,0]:[9,9]});
       const marker=L.marker(point,{icon,interactive:pin,keyboard:false,
         zIndexOffset:zIndex*1000}).addTo(map);
       return {remove:()=>marker.remove(),raise:z=>marker.setZIndexOffset(z*1000)};

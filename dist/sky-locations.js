@@ -8,40 +8,37 @@ function setupLocations(map, lines) {
   const remove = el('deletePoint'), confirmRemove = el('confirmDeletePoint');
   let draft, dot, phase;
   let selectedKey;
-  function refreshLabels() {
-    const closeUp = map.getLevel() <= 3;
+  function refreshPinOrder() {
     for (const [k, pin] of pins) {
-      pin.lineLabel.hidden = !closeUp && k !== selectedKey;
       pin.overlay.setZIndex(k === selectedKey ? 4 : 2);
     }
   }
   function select(id,n) {
     selectedKey = key(id,n);
-    refreshLabels();
+    refreshPinOrder();
   }
-  map.onZoom = refreshLabels;
+  map.onZoom = refreshPinOrder;
 
   function pinAt(id, n, point) {
     const k = key(id, n);
     pins.get(k)?.overlay.setMap(null);
     const pin = document.createElement('button');
+    pin.type = 'button';
     pin.className = 'tower-pin';
-    pin.innerHTML = '<img src="sky-tower.svg" draggable="false" alt=""><span></span>';
     const fullName = lines.find(l => l.id === id).name.replace(/^(\d+)\s*kv\s*/i,'$1kV ');
-    const caption = pin.lastElementChild;
-    const lineLabel = document.createElement('small');
-    lineLabel.className = 'pin-line';
-    lineLabel.textContent = fullName;
-    lineLabel.hidden = map.getLevel() > 3 && selectedKey !== k;
-    caption.append(lineLabel, n + '호');
-    pin.setAttribute('aria-label', fullName + ' ' + n + '호 3D');
-    pin.onclick = () => {
+    const numberLabel = document.createElement('span');
+    numberLabel.className = 'pin-number';
+    numberLabel.textContent = n + '호';
+    pin.append(fullName, numberLabel);
+    pin.setAttribute('aria-label', fullName + ' ' + n + '호 상세 보기');
+    pin.onclick = event => {
       if (phase !== 'idle') return;
+      event.stopPropagation();
       select(id,n);
       parent.postMessage({type:'sky:edit', lineId:id, tower:n}, location.origin);
     };
-    const overlay = map.overlay(point,pin,2);
-    pins.set(k, {point, overlay, lineLabel});
+    const overlay = map.overlay(point,pin,k === selectedKey ? 4 : 2);
+    pins.set(k, {point, overlay});
   }
   function clearDraft() {
     phase = 'idle';
@@ -146,6 +143,6 @@ function setupLocations(map, lines) {
   } catch { status.textContent = '브라우저 저장 공간을 사용할 수 없습니다.'; }
   setupCoordinateBackup({lines,prefix,key,onRestore(id,n,lat,lng){
     pinAt(id,n,{lat,lng});
-  },onFinish(){clearDraft();refreshLabels();}});
+  },onFinish(){clearDraft();refreshPinOrder();}});
   return {point:(id,n) => pins.get(key(id,n))?.point, select, cancel:clearDraft};
 }

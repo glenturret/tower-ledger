@@ -26,9 +26,8 @@ button:disabled{opacity:.65}#msg{color:#943c17}
 #mapNotice{position:absolute;bottom:32px;left:10px;right:10px;z-index:11;background:white;padding:8px;border-radius:10px}
 #mapNotice:empty{display:none}
 #mapNotice button{margin:6px 0 0}
-#esriMap .tower-pin{font-family:system-ui,sans-serif;line-height:1.55;color:white}
-#esriMap .leaflet-marker-icon{overflow:visible}
-#esriMap .leaflet-marker-icon img{max-width:none}
+#esriMap .sky-overlay{overflow:visible}
+#esriMap .sky-overlay .tower-pin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:auto}
 #searchBox{max-height:68%;overflow-y:auto}
 #searchBox{padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#edf5f2}
 #searchModes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:7px}
@@ -57,12 +56,9 @@ aside{justify-items:end}
 #locationStatus{max-width:min(230px,72vw);margin:0;padding:7px 9px;border-radius:8px;background:white;color:#153b33;font-size:13px;box-shadow:0 1px 7px #0003}
 #locationStatus:empty{display:none}
 .my-location-dot{display:block;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#176cff;box-shadow:0 0 0 3px #176cff55;box-sizing:border-box;pointer-events:none}
-.tower-pin{display:flex;align-items:center;flex-direction:column;width:82px;margin:0;padding:0;background:none;touch-action:manipulation;filter:drop-shadow(0 2px 2px #001a29aa)}
-.tower-pin img{width:74px;height:97px;filter:drop-shadow(0 0 2px white);-webkit-user-drag:none}
-.tower-pin span{background:#123a35;color:white;border:2px solid white;padding:3px 10px;border-radius:16px;font-size:15px;white-space:nowrap}
-.tower-pin:active span{background:#08765c}
-.tower-pin .pin-line{display:block;font-size:12px;font-weight:600}
-.tower-pin .pin-line[hidden]{display:none}
+.tower-pin{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:min(210px,68vw);min-height:44px;margin:0;padding:4px 9px;background:#123a35;color:white;border:2px solid white;border-radius:12px;font:600 12px/1.25 system-ui,sans-serif;text-align:left;touch-action:manipulation;box-shadow:0 2px 5px #001a2977}
+.tower-pin .pin-number{flex:none;font-size:14px;font-weight:800;white-space:nowrap}
+.tower-pin:active,.tower-pin:focus-visible{background:#08765c}
 #coordinateBackup{margin-top:8px}
 #coordinateBackup summary{cursor:pointer;padding:5px 0}
 #coordFile[hidden]{display:none}
@@ -118,10 +114,10 @@ aside{justify-items:end}
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=108"></script>
+<script src="model.js?v=109"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=4"></script>
-<script src="sky-providers.js?v=108"></script>
+<script src="sky-locations.js?v=109"></script>
+<script src="sky-providers.js?v=109"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({
