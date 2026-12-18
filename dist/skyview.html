@@ -56,8 +56,9 @@ aside{justify-items:end}
 #locationStatus{max-width:min(230px,72vw);margin:0;padding:7px 9px;border-radius:8px;background:white;color:#153b33;font-size:13px;box-shadow:0 1px 7px #0003}
 #locationStatus:empty{display:none}
 .my-location-dot{display:block;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#176cff;box-shadow:0 0 0 3px #176cff55;box-sizing:border-box;pointer-events:none}
-.tower-pin{display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;touch-action:manipulation}
+.tower-pin{position:relative;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;touch-action:manipulation}
 .tower-pin::before{content:"";width:12px;height:12px;border:2px solid white;border-radius:50%;background:#08765c;box-shadow:0 1px 4px #123a35aa;box-sizing:border-box}
+.tower-pin-number{position:absolute;left:23px;top:50%;transform:translateY(-50%);padding:1px 3px;border-radius:4px;background:#163c33ea;color:white;font:700 10px/12px system-ui,sans-serif;white-space:nowrap}
 .tower-pin:active::before,.tower-pin:focus-visible::before{background:#ffd243}
 #coordinateBackup{margin-top:8px}
 #coordinateBackup summary{cursor:pointer;padding:5px 0}
@@ -114,10 +115,10 @@ aside{justify-items:end}
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=111"></script>
+<script src="model.js?v=112"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=111"></script>
-<script src="sky-providers.js?v=111"></script>
+<script src="sky-locations.js?v=112"></script>
+<script src="sky-providers.js?v=112"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({

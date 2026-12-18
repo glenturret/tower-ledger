@@ -218,7 +218,77 @@ function setupProviders(lines) {
     locationStatus.textContent=message;
     if(temporary)locationMessageTimer=setTimeout(()=>{locationStatus.textContent='';},5000);
   }
-  let locationAttempt=0;
+  let locationAttempt=0, watchEpoch=0, stopWatch, mayWatch=false, lastFixTime=0;
+  function stopLiveLocation(){
+    ++watchEpoch;
+    stopWatch?.();
+    stopWatch=undefined;
+  }
+  function locationPoint(fix){
+    const {latitude:lat,longitude:lng,accuracy}=fix.coords;
+    if(![lat,lng,accuracy].every(Number.isFinite))throw {code:2};
+    return {point:{lat,lng},accuracy};
+  }
+  function plotPosition(point){
+    locationMarker?.setMap(null);
+    const dot=document.createElement('span');
+    dot.className='my-location-dot';
+    dot.setAttribute('role','img');
+    dot.setAttribute('aria-label','내 현재 위치');
+    locationMarker=ui.overlay(point,dot,5);
+  }
+  function locationRadius(accuracy){
+    return accuracy>=1000?(accuracy/1000).toFixed(1)+'km':Math.max(1,Math.round(accuracy))+'m';
+  }
+  function startLiveLocation(centerFirst=false){
+    if(!mayWatch||stopWatch||document.hidden)return;
+    const epoch=++watchEpoch;
+    const options={enableHighAccuracy:true,maximumAge:0,timeout:15000};
+    const receive=fix=>{
+      if(epoch!==watchEpoch||document.hidden||fix.timestamp<lastFixTime)return;
+      try{
+        const {point,accuracy}=locationPoint(fix);
+        lastFixTime=fix.timestamp;
+        plotPosition(point);
+        if(centerFirst&&!autoMoveCancelled){
+          const level=ui.getLevel(), targetLevel=accuracy<=200?4:7;
+          if(level>targetLevel)ui.zoom(level-targetLevel);
+          ui.setCenter(point);
+        }
+        centerFirst=false;
+        showLocationStatus((accuracy>200?'대략적인 위치':'내 위치 실시간 갱신')+' · 오차 약 '+locationRadius(accuracy),true);
+      }catch{}
+    };
+    const fail=error=>{
+      if(epoch!==watchEpoch)return;
+      if(error?.code===0||error?.code===1){
+        mayWatch=false;
+        stopLiveLocation();
+        showLocationStatus(error.code===1?'위치 권한이 꺼져 있어요. 아이폰에서 위치 접근을 허용해 주세요.':'이 브라우저에서는 위치를 사용할 수 없어요.');
+      }else{
+        showLocationStatus('GPS 신호를 기다리는 중입니다.'+(locationMarker?' 파란 점은 마지막 위치입니다.':''));
+      }
+    };
+    try{
+      if(typeof window.frameElement?.startLedgerWatch==='function'){
+        const cancel=window.frameElement.startLedgerWatch(receive,fail,options);
+        if(epoch===watchEpoch)stopWatch=cancel;
+        else cancel?.();
+      }else if(navigator.geolocation){
+        const id=navigator.geolocation.watchPosition(receive,fail,options);
+        if(epoch===watchEpoch)stopWatch=()=>navigator.geolocation.clearWatch(id);
+        else navigator.geolocation.clearWatch(id);
+      }else fail({code:0});
+    }catch{
+      showLocationStatus('실시간 위치를 시작하지 못했어요. ‘내 위치’를 다시 눌러 주세요.');
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){stopLiveLocation();clearTimeout(locationMessageTimer);}
+    else startLiveLocation();
+  });
+  window.addEventListener('pagehide',stopLiveLocation);
+  window.addEventListener('pageshow',()=>startLiveLocation());
   function requestPosition(options,initial){
     if(typeof window.frameElement?.readLedgerPosition==='function'){
       return window.frameElement.readLedgerPosition(options,initial);
@@ -235,6 +305,8 @@ function setupProviders(lines) {
   async function locateUser(automatic=false){
     if(!active)return;
     const attempt=++locationAttempt;
+    stopLiveLocation();
+    mayWatch=false;
     const fast={enableHighAccuracy:false,timeout:7500,maximumAge:30000};
     const precise={enableHighAccuracy:true,timeout:10000,maximumAge:0};
     locate.setAttribute('aria-busy','true');
@@ -245,34 +317,29 @@ function setupProviders(lines) {
         fix=await requestPosition(automatic?fast:precise,automatic);
       }catch(error){
         if(error?.code===0||error?.code===1||attempt!==locationAttempt)throw error;
-        if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
         fix=await requestPosition(automatic?precise:fast,false);
       }
       if(attempt!==locationAttempt)return;
-      if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
-      const {latitude:lat,longitude:lng,accuracy}=fix.coords;
-      if(!Number.isFinite(lat)||!Number.isFinite(lng)||!Number.isFinite(accuracy))throw {code:2};
-      const point={lat,lng};
-      locationMarker?.setMap(null);
-      const dot=document.createElement('span');
-      dot.className='my-location-dot';
-      dot.setAttribute('role','img');
-      dot.setAttribute('aria-label','내 현재 위치');
-      locationMarker=ui.overlay(point,dot,5);
-      const level=ui.getLevel();
-      const targetLevel=accuracy<=200?4:7;
-      if(level>targetLevel)ui.zoom(level-targetLevel);
-      ui.setCenter(point);
-      const radius=accuracy>=1000?(accuracy/1000).toFixed(1)+'km':Math.max(1,Math.round(accuracy))+'m';
-      showLocationStatus(accuracy>200?'대략적인 위치 · 오차 약 '+radius:'내 위치 · 오차 약 '+radius,accuracy<=200);
+      const {point,accuracy}=locationPoint(fix);
+      lastFixTime=fix.timestamp;
+      plotPosition(point);
+      if(!automatic||!autoMoveCancelled){
+        const level=ui.getLevel();
+        const targetLevel=accuracy<=200?4:7;
+        if(level>targetLevel)ui.zoom(level-targetLevel);
+        ui.setCenter(point);
+      }
+      showLocationStatus('내 위치 · 오차 약 '+locationRadius(accuracy),true);
+      mayWatch=true;
+      startLiveLocation();
     }catch(error){
       if(attempt!==locationAttempt)return;
-      if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
       const message=error?.code===0?'이 브라우저에서는 위치를 사용할 수 없어요.'
         :error?.code===1?'위치 접근이 차단돼 있어요. 아이폰의 위치 서비스와 이 사이트의 위치 권한을 확인해 주세요.'
         :error?.code===3?'위치 확인이 지연됐어요. 잠시 후 ‘내 위치’를 다시 눌러 주세요.'
         :'현재 위치를 확인하지 못했어요. 잠시 후 ‘내 위치’를 다시 눌러 주세요.';
       showLocationStatus(message);
+      if(error?.code!==0&&error?.code!==1){mayWatch=true;startLiveLocation(automatic);}
     }finally{
       if(attempt===locationAttempt)locate.removeAttribute('aria-busy');
     }

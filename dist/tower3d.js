@@ -273,8 +273,20 @@ function buildTower(state,activePair){
         if(state.arresterCircuits?.includes(circuit)){
           const key = 'arrester'+circuit.slice(1);
           const positions = sides.filter(z=>state.arresterSides?.includes(key+(z>0?'Supply':'Load')));
-          for(const z of positions.length?positions:[0]){
-            string([sign*10,y,z*2],[sign*10,y-4,z*2],5,gold,.85);
+          const metal=['#253d47','#506a76','#a5bbc4'];
+          const ribs=['#294550','#557781','#a1bfc4'];
+          // Photo-inspired silhouette, not electrical dimensions or installation guidance.
+          for(const depth of positions.length?positions:[1]){
+            const span=tension?length:four?5.2:8.4;
+            const baseY=tension?y:y-2.3;
+            const bodyY=baseY+(four?2:2.7);
+            const p=t=>[tip,bodyY,depth*span*t];
+            beam([tip,baseY,depth*span*.1],p(.1),.42,metal);
+            beam([tip,baseY,depth*span*.92],p(.92),.42,metal);
+            string(p(.1),p(.45),7,ribs,four ? .42 : .57);
+            string(p(.58),p(.92),7,ribs,four ? .42 : .57);
+            beam(p(.45),p(.49),.16,metal);
+            beam(p(.54),p(.58),.16,metal);
           }
         }
       }

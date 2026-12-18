@@ -26,6 +26,11 @@ function setupLocations(map, lines) {
     pin.type = 'button';
     pin.className = 'tower-pin';
     const fullName = lines.find(l => l.id === id).name.replace(/^(\d+)\s*kv\s*/i,'$1kV ');
+    const label = document.createElement('span');
+    label.className = 'tower-pin-number';
+    label.textContent = String(n);
+    label.setAttribute('aria-hidden','true');
+    pin.append(label);
     pin.title = fullName + ' ' + n + '호';
     pin.setAttribute('aria-label', fullName + ' ' + n + '호 상세 보기');
     pin.onclick = event => {

@@ -414,13 +414,29 @@ if(arresters.length){
   for(const circuit of arresters){
     const number=Number(circuit.slice(1));
     const side=['left','right'].includes(oneSide)?(number===1?oneSide:oneSide==='left'?'right':'left'):(number===1?'left':'right');
-    const cx=side==='left'?218:422;
-    x+='<g data-kind="surge-arrester" data-circuit="'+circuit+'" data-side="'+side+'" aria-label="'+circuit+' 피뢰기">';
-    path('M'+cx+' '+(y-33)+' V'+(y+10),'#e27d2f',3);
-    for(const offset of [-24,-14,-4,6])circle(cx,y+offset,5,'#f5a24f');
-    path('M'+cx+' '+(y-33)+' l'+(side==='left'?-24:24)+' -13','#f0c07b',2);
-    x+='<rect x="'+(cx-39)+'" y="'+(y+14)+'" width="78" height="27" rx="7" fill="#fff0d8" stroke="#d96f25" stroke-width="1.5"/>';
-    text(cx,y+33,circuit+' 피뢰기','#6f3618',14);
+    const [,w]=armLevels.find(([level])=>level===y)??armLevels[1];
+    const sign=side==='left'?-1:1;
+    const tip=320+sign*w;
+    const scale=stringScale;
+    const positions=['Supply','Load'].filter(direction=>s.arresterSides?.includes('arrester'+number+direction));
+    const rows=positions.length?positions:[''];
+    x+='<g data-kind="surge-arrester" data-circuit="'+circuit+'" data-side="'+side+'" aria-label="'+circuit+' 피뢰기"><title>'+circuit+' 피뢰기 · 형상 참고용</title>';
+    rows.forEach((direction,i)=>{
+      const ty=y-(17+i*9)*scale;
+      x+='<g data-arrester-direction="'+direction+'" transform="translate('+tip+' '+ty+') scale('+sign*scale+' '+scale+')">';
+      // Two horizontal ribbed bodies, with facing ends separated in the sketch.
+      path('M2 13 V0 H5 M45 0 H49 V13','#49616e',2);
+      for(const [a,b] of [[5,22],[29,45]]){
+        path('M'+a+' 0 H'+b,'#4b6269',3);
+        for(let j=a+2;j<b-1;j+=2.8){
+          x+='<ellipse cx="'+j+'" cy="0" rx=".95" ry="3.9" fill="#54727e" stroke="#2a4451" stroke-width=".45"/>';
+        }
+      }
+      path('M22 0 H24 M27 0 H29','#778992',1.25);
+      x+='</g>';
+    });
+    const cx=tip+sign*24*scale;
+    text(cx,y-(23+9*(rows.length-1))*scale,circuit+' 피뢰기','#345260',10);
     x+='</g>';
   }
   if(!['left','right'].includes(oneSide))text(320,y+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
