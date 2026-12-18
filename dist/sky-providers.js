@@ -105,6 +105,44 @@ function esriEngine(container,view,ui,key,report) {
   };
 }
 
+function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
+  const raster=Object.values(style.sources).find(source=>source.type==='raster'&&source.tiles?.[0]);
+  if(!raster)throw Error('No Esri imagery source');
+  const map=L.map(container,{zoomControl:false,minZoom:4,maxZoom:19,zoomAnimation:false,
+    rotate:enabled,touchRotate:enabled,touchZoom:true,bearing:0,rotateControl:false,
+    shiftKeyRotate:enabled,pitchDrag:false,touchPitch:false,compassBearing:false});
+  map.setView(view.center,19-view.level);
+  const attribution=(raster.attribution||'Esri World Imagery').replace(/[<>&]/g,'');
+  const tiles=L.tileLayer(raster.tiles[0],{maxZoom:19,maxNativeZoom:Math.min(19,raster.maxzoom??19),tileSize:raster.tileSize||256,
+    attribution,referrerPolicy:'origin'}).addTo(map);
+  let loaded=false, failure;
+  tiles.on('tileload',()=>{loaded=true;clearTimeout(failure);report('');});
+  tiles.on('tileerror',()=>{if(!loaded&&!failure)failure=setTimeout(()=>{
+    failure=null;
+    if(!loaded)report('Esri 위성 영상을 불러오지 못했습니다. 다시 연결하거나 카카오 지도로 전환해 주세요.');
+  },1000);});
+  map.on('zoomend',()=>ui.onZoom?.());
+  map.on('click',event=>ui.onPick(event.latlng));
+  if(enabled)map.on('rotate',()=>rotate(-map.getBearing()));
+  const resize=()=>map.invalidateSize({animate:false});
+  return {
+    level:()=>19-map.getZoom(),
+    center:()=>map.getCenter(),
+    centerOn:p=>map.panTo(p,{animate:false}),
+    zoom:delta=>map.setZoom(map.getZoom()+delta),
+    show({center,level}){resize();map.setView(center,19-level,{animate:false});},
+    resize,
+    ...(enabled?{bearing:()=>-map.getBearing(),north:()=>map.setBearing(0)}:{}),
+    destroy(){clearTimeout(failure);map.remove();},
+    attach({point,content,zIndex}){
+      const pin=content.classList.contains('tower-pin');
+      const icon=L.divIcon({html:content,className:'sky-overlay',iconSize:pin?[0,0]:[18,18],iconAnchor:pin?[0,0]:[9,9]});
+      const marker=L.marker(point,{icon,interactive:pin,keyboard:false,rotateWithView:false,zIndexOffset:zIndex*1000}).addTo(map);
+      return {remove:()=>marker.remove(),raise:z=>marker.setZIndexOffset(z*1000)};
+    }
+  };
+}
+
 function esriRotatingEngine(container,view,ui,style,key,report,rotate){
   const api=window.maplibregl;
   const lngLat=p=>[p.lng,p.lat];
@@ -222,9 +260,11 @@ function setupProviders(lines) {
       delete engines[id];
     }
     if(!engines[id]){
-      engines[id]=id==='esri'?(style?esriRotatingEngine(containers[id],view,ui,style,key,report,value=>{
-        if(active==='esri')showBearing(value);
-      }):esriEngine(containers[id],view,ui,key,report)):kakaoEngine(containers[id],view,ui);
+      const rotate=value=>{if(active==='esri')showBearing(value);};
+      if(id==='esri'&&style){
+        engines[id]=style.mode==='native'?esriRotatingEngine(containers[id],view,ui,style.value,key,report,rotate):
+          esriRasterEngine(containers[id],view,ui,style.value,report,rotate,style.mode==='raster-rotate');
+      }else engines[id]=id==='esri'?esriEngine(containers[id],view,ui,key,report):kakaoEngine(containers[id],view,ui);
     }else engines[id].show(view);
     active=id;
     north.hidden=!engines[id].north;
@@ -253,21 +293,36 @@ function setupProviders(lines) {
   }
   const glCdn='https://cdn.jsdelivr.net/npm/maplibre-gl@5.16.0/dist/';
   const styleEndpoint='https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/arcgis/imagery';
-  let rotationScript;
-  async function loadEsriRotation(key,signal){
+  let rotationScript, leafletRotate;
+  async function readEsriStyle(key,signal){
+    const result=await fetch(styleEndpoint+'?token='+encodeURIComponent(key),{signal});
+    if(!result.ok)throw Error('Esri style');
+    const style=await result.json();
+    if(style.version!==8||!style.sources||!Array.isArray(style.layers))throw Error('Esri style');
+    return style;
+  }
+  async function loadRasterRotation(enable){
+    if(!window.L)await loadSkyScript('vendor/leaflet/leaflet.js');
+    if(!enable)return 'raster';
+    if(!leafletRotate)leafletRotate=loadSkyScript('vendor/leaflet-rotate/leaflet-rotate.js?v=116').catch(error=>{leafletRotate=null;throw error;});
+    try{
+      await leafletRotate;
+      return typeof window.L.Map.prototype.setBearing==='function'?'raster-rotate':'raster';
+    }catch{return 'raster';}
+  }
+  async function canRotateNatively(){
+    const probe=document.createElement('canvas').getContext('webgl2');
+    if(!probe)return false;
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
     if(!rotationScript){
       rotationScript=loadSkyScript(glCdn+'maplibre-gl.js','5uuCMpJARJvc0qchRj0Pde4DdOKngxlNuLm0fOVAnr3Pa7WpHN9/fnrwZVXomOGe')
         .catch(err=>{rotationScript=null;throw err;});
     }
-    const response=fetch(styleEndpoint+'?token='+encodeURIComponent(key),{signal}).then(async result=>{
-      if(!result.ok)throw Error('Esri style');
-      const style=await result.json();
-      if(style.version!==8||!style.sources||!Array.isArray(style.layers))throw Error('Esri style');
-      return style;
-    });
-    const [,style]=await Promise.all([rotationScript,response]);
-    if(!window.maplibregl?.Map)throw Error('MapLibre unavailable');
-    return style;
+    let timeout;
+    try{
+      await Promise.race([rotationScript,new Promise((_,reject)=>{timeout=setTimeout(reject,3500);})]);
+      return !!window.maplibregl?.Map;
+    }catch{return false;}finally{clearTimeout(timeout);}
   }
   async function loadEsri(){
     if(!window.L)await loadSkyScript('vendor/leaflet/leaflet.js');
@@ -461,24 +516,23 @@ function setupProviders(lines) {
             await ensureKakao();
           }else{
             key=await configKey('esri',controller.signal);
-            if(!basicMode){
-              let styleTimer;
-              try{
-                style=await Promise.race([loadEsriRotation(key,controller.signal),new Promise((_,reject)=>{
-                  styleTimer=setTimeout(()=>reject(Error('Esri rotation timeout')),6500);
-                })]);
-              }catch{}finally{clearTimeout(styleTimer);}
-            }
+            let styleTimer;
+            try{
+              const value=await Promise.race([readEsriStyle(key,controller.signal),new Promise((_,reject)=>{
+                styleTimer=setTimeout(reject,9000);
+              })]);
+              const native=!basicMode&&await canRotateNatively().catch(()=>false);
+              style={value,mode:native?'native':await loadRasterRotation(!basicMode)};
+            }catch{}finally{clearTimeout(styleTimer);}
             if(!style)await loadEsri();
           }
         })(),timeout]);
       }
       try{display(provider,key,replace,style);}
       catch(error){
-        if(provider!=='esri'||!style)throw error;
+        if(provider!=='esri'||style?.mode!=='native')throw error;
         containers.esri.replaceChildren();
-        await loadEsri();
-        display(provider,key,false);
+        display(provider,key,false,{value:style.value,mode:await loadRasterRotation(!basicMode)});
       }
     }catch{
       // The user can retry or return to the other map, without typing credentials.
