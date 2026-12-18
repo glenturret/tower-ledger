@@ -310,6 +310,8 @@ function buildTower(state,activePair){
     if(ground && (!single || sign===1)){
       const color = (single?ground.single:ground[side])==='OPGW'?glass:steel;
       for(const end of sides) cable(tip[0],tip[1],0,end*150,color);
+      const number=single?'':root.LedgerModel.groundCircuit(side,state.circuitOneSide);
+      if(number)label([tip[0]+sign*7,tip[1]+5,0],number+' '+ground[side],'#284752');
     }
     for(const [level,y] of [['upper',89],['lower',26]]){
       const intensity = state.lampUnits?.[level+(sign>0?'Supply':'Load')];

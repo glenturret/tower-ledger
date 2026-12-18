@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {stringLabel,poleType,tubularPoleProfile,steelPoleProfile} = root.LedgerModel || require('./model.js');
+const {stringLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -284,7 +284,7 @@ if(!pole){
   paintingSteel=false;
   for(const side of [-1,1])foundation(front(levels[0],side));
 }
-const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[320-groundSpan,g.left,'좌'],[320+groundSpan,g.right,'우']]):[];
+const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[320-groundSpan,g.left,['좌',groundCircuit('left',s.circuitOneSide)].filter(Boolean).join(' ')],[320+groundSpan,g.right,['우',groundCircuit('right',s.circuitOneSide)].filter(Boolean).join(' ')]]):[];
 for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?xx-74:xx>320?xx+74:320,76,pos+' '+type,c,22);}
 if(!g)text(320,62,'가공지선 미등록','#8ca0a8',20);
 const count=s.stringCount||0;

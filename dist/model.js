@@ -66,7 +66,15 @@ function checkedValues(part,record){
 }
 const migrate=r=>({...r,lineId:r.lineId||LINES[0].id,land:Array.isArray(r.land)?r.land.map(value=>value==='칡밭'?'칡넝쿨':value):r.land});
 function latest(records,lineId,tower,part){let found;for(const record of records)if(record.lineId===lineId&&record.tower===tower&&record.part===part&&(!found||Date.parse(record.createdAt)>Date.parse(found.createdAt)))found=record;return found;}
-function groundLabel(g){return !g?'미등록':g.count===1?'1조 · '+'중앙 '+g.single:'2조 · 좌 '+g.left+' / 우 '+g.right;}
+function groundCircuit(side,oneSide){
+  return ['left','right'].includes(side)&&['left','right'].includes(oneSide)?(side===oneSide?'#1':'#2'):'';
+}
+function groundLabel(g,oneSide){
+  if(!g)return '미등록';
+  if(g.count===1)return '1조 · 중앙 '+g.single;
+  const label=side=>[side==='left'?'좌':'우',groundCircuit(side,oneSide),g[side]].filter(Boolean).join(' ');
+  return '2조 · '+label('left')+' / '+label('right');
+}
 function validGround(g){return !!g&&g.direction==='1호→2호 정방향'&&(g.count===1?['좌측','중앙','우측'].includes(g.position)&&['OPGW','GW'].includes(g.single):g.count===2&&['OPGW','GW'].includes(g.left)&&['OPGW','GW'].includes(g.right));}
 const ARRESTER_SIDES=[1,2].flatMap(n=>[
   {id:'arrester'+n+'Supply',circuit:'#'+n,label:'전원측'},
@@ -103,11 +111,11 @@ function ballLabel(record){
   });
   return [total,...labels].filter(Boolean).join(' · ')||'미확인';
 }
-function label(r){if(!r)return '미등록';if(r.status==='초기화')return '미등록 (초기화)';if(['기초','철탑 전경'].includes(r.part))return r.photos?.length?'사진 '+r.photos.length+'장':'미등록';if(r.part==='표시찰')return ['dangerSign','nationalSign','tagSign'].map((key,i)=>['위험표시찰','국가지점 번호찰','태그 사진'][i]+' '+(r.photoPositions||[]).filter(value=>value===key).length+'장').join(' · ');if(r.part==='철탑 번호찰')return r.towerNumberPlate||'미확인';if(r.part==='피뢰기')return arresterLabel(r);if(r.part==='S.B 댐퍼'){
+function label(r,oneSide){if(!r)return '미등록';if(r.status==='초기화')return '미등록 (초기화)';if(['기초','철탑 전경'].includes(r.part))return r.photos?.length?'사진 '+r.photos.length+'장':'미등록';if(r.part==='표시찰')return ['dangerSign','nationalSign','tagSign'].map((key,i)=>['위험표시찰','국가지점 번호찰','태그 사진'][i]+' '+(r.photoPositions||[]).filter(value=>value===key).length+'장').join(' · ');if(r.part==='철탑 번호찰')return r.towerNumberPlate||'미확인';if(r.part==='피뢰기')return arresterLabel(r);if(r.part==='S.B 댐퍼'){
   if(!DAMPER_KEYS.some(key=>r[key]!==undefined))return r.damperCount===undefined?'미등록':'기존 '+r.damperCount+'개 (위치 미지정)';
   const count=key=>r[key]===undefined?'미확인':r[key]+'개';
   return [1,2].map(n=>'#'+n+' 전원측 '+count('damper'+n+'Supply')+' / 부하측 '+count('damper'+n+'Load')).join(' · ');
-}if(r.part==='철탑 기본정보')return [r.spacerCount===undefined?'':'스페이서 '+r.spacerCount+'개',r.towerCircuitCount?r.towerCircuitCount+'회선':'',r.towerCircuitCount===4?'상부 '+(r.pairedLines?.upper||'미지정')+' / 하부 '+(r.pairedLines?.lower||'미지정'):'',r.towerNumberPlate?'철탑 번호찰 '+r.towerNumberPlate:'',r.towerType,r.towerPaintColor?'도장 '+r.towerPaintColor:'',r.towerHeight?r.towerHeight+' m':''].filter(Boolean).join(' · ')||'미등록';if(r.part==='가공지선')return groundLabel(r.groundWires)+groundCounts(r)+(r.opgwBoxInstalled===undefined?'':' · OPGW 제어함 '+(r.opgwBoxInstalled?'설치':'미설치'));if(r.part==='항공구')return ballLabel(r);if(r.part==='항공등')return r.lampUnits?['상부','하부'].map((p,i)=>p+' 전원 '+(r.lampUnits[LAMP_KEYS[i*2]]||'미확인')+' / 부하 '+(r.lampUnits[LAMP_KEYS[i*2+1]]||'미확인')).join(' · '):r.lightIntensity||'광도 미등록';if(r.part==='애자련')return (r.insulatorType||'형태 미등록')+' · '+(stringLabel(r)||'련수 미등록')+(r.insulatorYear?' · '+r.insulatorYear+'년':'')+(r.insulatorDiscs?' · 1련당 '+r.insulatorDiscs+'장':'')+[1,2].map(i=>r['supportCount'+i]?' · #'+i+' 지지애자 '+r['supportCount'+i]+'조':'').join('')+(r.supportInsulatorCount?' · 지지애자 '+r.supportInsulatorCount+'조 (회선 미지정)':'');if(r.part==='추락방지장치'){
+}if(r.part==='철탑 기본정보')return [r.spacerCount===undefined?'':'스페이서 '+r.spacerCount+'개',r.towerCircuitCount?r.towerCircuitCount+'회선':'',r.towerCircuitCount===4?'상부 '+(r.pairedLines?.upper||'미지정')+' / 하부 '+(r.pairedLines?.lower||'미지정'):'',r.towerNumberPlate?'철탑 번호찰 '+r.towerNumberPlate:'',r.towerType,r.towerPaintColor?'도장 '+r.towerPaintColor:'',r.towerHeight?r.towerHeight+' m':''].filter(Boolean).join(' · ')||'미등록';if(r.part==='가공지선')return groundLabel(r.groundWires,oneSide)+groundCounts(r)+(r.opgwBoxInstalled===undefined?'':' · OPGW 제어함 '+(r.opgwBoxInstalled?'설치':'미설치'));if(r.part==='항공구')return ballLabel(r);if(r.part==='항공등')return r.lampUnits?['상부','하부'].map((p,i)=>p+' 전원 '+(r.lampUnits[LAMP_KEYS[i*2]]||'미확인')+' / 부하 '+(r.lampUnits[LAMP_KEYS[i*2+1]]||'미확인')).join(' · '):r.lightIntensity||'광도 미등록';if(r.part==='애자련')return (r.insulatorType||'형태 미등록')+' · '+(stringLabel(r)||'련수 미등록')+(r.insulatorYear?' · '+r.insulatorYear+'년':'')+(r.insulatorDiscs?' · 1련당 '+r.insulatorDiscs+'장':'')+[1,2].map(i=>r['supportCount'+i]?' · #'+i+' 지지애자 '+r['supportCount'+i]+'조':'').join('')+(r.supportInsulatorCount?' · 지지애자 '+r.supportInsulatorCount+'조 (회선 미지정)':'');if(r.part==='추락방지장치'){
   const positions=r.fallProtectionPositions||[];
   return [...checkedValues(r.part,r),...(positions.length?['위치 '+positions.join('·')]:[])].join(' · ')||'미등록';
 }if(checklistFields[r.part])return checkedValues(r.part,r).join(' · ')||'미등록';return r.land?.join(', ')||'미등록';}
@@ -143,5 +151,5 @@ if(r.supportInsulatorCount!==undefined&&![1,2,3,4].includes(r.supportInsulatorCo
   const sides=r.arresterSides;
   if(!Array.isArray(sides)||new Set(sides).size!==sides.length||!sides.every(id=>ARRESTER_SIDES.some(s=>s.id===id&&arresterLocations(r).includes(s.circuit))))throw Error('피뢰기 설치 방향을 확인해주세요.');
 }if(r.ballCircuits!==undefined&&!validBallCircuits(r.ballCircuits,r.ballCount))throw Error('회선별 항공구 개수와 색상을 확인해주세요.');if(r.lampSides!==undefined&&(!r.lampSides||!['upper','lower'].every(level=>['','left','right'].includes(r.lampSides[level]))))throw Error('항공장애등 위치를 확인해주세요.');if(r.towerNumberPlate!==undefined&&!['부착','미부착','미확인'].includes(r.towerNumberPlate))throw Error('철탑 번호찰 부착 여부를 확인해주세요.');if(r.nationalPointPlate!==undefined&&!['부착','미부착','미확인'].includes(r.nationalPointPlate))throw Error('국가지점번호찰 부착 여부를 확인해주세요.');if(r.towerCircuitCount!==undefined&&![2,4].includes(r.towerCircuitCount))throw Error('철탑 회선 수를 확인해주세요.');if(r.pairedLines!==undefined&&(r.towerCircuitCount!==4||!r.pairedLines||!['upper','lower'].every(position=>typeof r.pairedLines[position]==='string'&&r.pairedLines[position].length<=80)||(r.pairedLines.upper&&r.pairedLines.upper===r.pairedLines.lower)))throw Error('병가선로 배치를 확인해주세요.');ids.add(r.id);return migrate(r);});return records;}
-const api={GROUND_KEYS,groundCounts,stringLabel,validStrings,poleType,tubularPoleProfile,steelPoleProfile,ARRESTER_SIDES,arresterLabel,DAMPER_KEYS,checklistFields,checkedValues,LINES,PARTS,CHOICES,migrate,latest,label,scene,validate,groundLabel,validGround,validNumbers,LAMP_KEYS,lampIntensity,sharedPart,arresterLocations,ballLabel,validBallCircuits};if(typeof module!=='undefined')module.exports=api;else root.LedgerModel=api;
+const api={groundCircuit,GROUND_KEYS,groundCounts,stringLabel,validStrings,poleType,tubularPoleProfile,steelPoleProfile,ARRESTER_SIDES,arresterLabel,DAMPER_KEYS,checklistFields,checkedValues,LINES,PARTS,CHOICES,migrate,latest,label,scene,validate,groundLabel,validGround,validNumbers,LAMP_KEYS,lampIntensity,sharedPart,arresterLocations,ballLabel,validBallCircuits};if(typeof module!=='undefined')module.exports=api;else root.LedgerModel=api;
 })(globalThis);
