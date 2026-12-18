@@ -7,21 +7,81 @@ function setupLocations(map, lines) {
   const pins = new Map();
   const remove = el('deletePoint'), confirmRemove = el('confirmDeletePoint');
   let draft, dot, phase;
+  const visibilityKey = 'tower-ledger:map:line-visibility:v1';
+  const knownLines = new Set(lines.map(l=>l.id));
+  const byLine = new Map(lines.map(l=>[l.id,new Set()]));
+  const controls = new Map();
+  const displaySummary = el('lineDisplaySummary');
+  const displayRows = el('lineDisplayRows');
+  let hiddenLines = new Set();
+  try {
+    const stored=JSON.parse(localStorage.getItem(visibilityKey)||'[]');
+    if (Array.isArray(stored)) hiddenLines = new Set(stored.filter(id=>knownLines.has(id)));
+  } catch {}
   let selectedKey;
-  function refreshPinOrder() {
-    for (const [k, pin] of pins) {
-      pin.overlay.setZIndex(k === selectedKey ? 4 : 2);
+  function isVisible(id){return !hiddenLines.has(id);}
+  function refreshPin(pin,visible=isVisible(pin.id)){
+    if(visible && !pin.overlay)
+      pin.overlay=map.overlay(pin.point,pin.node,pin.key===selectedKey?4:2);
+    else if(!visible && pin.overlay){
+      pin.overlay.setMap(null);
+      pin.overlay=null;
     }
   }
   function select(id,n) {
+    pins.get(selectedKey)?.overlay?.setZIndex(2);
     selectedKey = key(id,n);
-    refreshPinOrder();
+    pins.get(selectedKey)?.overlay?.setZIndex(4);
   }
-  map.onZoom = refreshPinOrder;
+  function refreshControls(){
+    let shown=0, total=0, shownTowers=0;
+    for(const [id,{checkbox,badge}] of controls){
+      const count=byLine.get(id).size;
+      checkbox.checked=isVisible(id);
+      badge.textContent=count+'기';
+      if(count){
+        ++total;
+        if(checkbox.checked){++shown;shownTowers+=count;}
+      }
+    }
+    displaySummary.textContent=total?'선로 표시 · '+shown+'/'+total+'개 ('+shownTowers+'기)':'선로 표시 · 등록 위치 없음';
+  }
+  function setVisibility(ids,visible){
+    let changed=false;
+    for(const id of ids){
+      if(!knownLines.has(id)||isVisible(id)===visible)continue;
+      changed=true;
+      if(visible)hiddenLines.delete(id);else hiddenLines.add(id);
+      for(const pin of byLine.get(id))refreshPin(pin,visible);
+    }
+    if(!changed)return;
+    try {localStorage.setItem(visibilityKey,JSON.stringify([...hiddenLines]));} catch {}
+    refreshControls();
+    document.dispatchEvent(new Event('ledger:line-visibility'));
+  }
+  function removePin(k){
+    const pin=pins.get(k);
+    if(!pin)return;
+    refreshPin(pin,false);
+    byLine.get(pin.id).delete(pin);
+    pins.delete(k);
+  }
+  for(const l of lines){
+    const row=document.createElement('label'),checkbox=document.createElement('input');
+    const name=document.createElement('span'),badge=document.createElement('small');
+    checkbox.type='checkbox';
+    checkbox.onchange=()=>setVisibility([l.id],checkbox.checked);
+    name.textContent=l.name;
+    row.append(checkbox,name,badge);
+    displayRows.append(row);
+    controls.set(l.id,{checkbox,badge});
+  }
+  el('showAllLines').onclick=()=>setVisibility(knownLines,true);
+  el('hideAllLines').onclick=()=>setVisibility(knownLines,false);
 
   function pinAt(id, n, point) {
     const k = key(id, n);
-    pins.get(k)?.overlay.setMap(null);
+    removePin(k);
     const pin = document.createElement('button');
     pin.type = 'button';
     pin.className = 'tower-pin';
@@ -39,8 +99,10 @@ function setupLocations(map, lines) {
       select(id,n);
       parent.postMessage({type:'sky:edit', lineId:id, tower:n}, location.origin);
     };
-    const overlay = map.overlay(point,pin,k === selectedKey ? 4 : 2);
-    pins.set(k, {point, overlay});
+    const entry={id,key:k,point,node:pin,overlay:null};
+    pins.set(k,entry);
+    byLine.get(id).add(entry);
+    refreshPin(entry);
   }
   function clearDraft() {
     phase = 'idle';
@@ -85,8 +147,8 @@ function setupLocations(map, lines) {
       status.textContent = '위치 삭제를 저장하지 못했습니다. 다시 시도해주세요.';
       return;
     }
-    pin.overlay.setMap(null);
-    pins.delete(k);
+    removePin(k);
+    refreshControls();
     clearDraft();
     status.textContent = line.selectedOptions[0].text + ' ' + number.value + '호 · 위치 미등록';
   };
@@ -126,8 +188,10 @@ function setupLocations(map, lines) {
       return;
     }
     pinAt(id,n,draft);
+    refreshControls();
     clearDraft();
-    status.textContent = line.selectedOptions[0].text + ' ' + n + '호 · 이 브라우저에 저장했습니다.';
+    status.textContent = line.selectedOptions[0].text + ' ' + n + '호 · 저장했습니다.' +
+      (isVisible(id)?'':' 선로 표시를 켜면 지도에서 볼 수 있습니다.');
   };
   try {
     for (const k of Object.keys(localStorage).filter(k => k.startsWith(prefix))) {
@@ -145,6 +209,7 @@ function setupLocations(map, lines) {
   } catch { status.textContent = '브라우저 저장 공간을 사용할 수 없습니다.'; }
   setupCoordinateBackup({lines,prefix,key,onRestore(id,n,lat,lng){
     pinAt(id,n,{lat,lng});
-  },onFinish(){clearDraft();refreshPinOrder();}});
-  return {point:(id,n) => pins.get(key(id,n))?.point, select, cancel:clearDraft};
+  },onFinish(){clearDraft();refreshControls();}});
+  refreshControls();
+  return {point:(id,n) => pins.get(key(id,n))?.point, isVisible, showLine:id=>setVisibility([id],true), select, cancel:clearDraft};
 }

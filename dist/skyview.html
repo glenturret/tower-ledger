@@ -60,6 +60,14 @@ aside{justify-items:end}
 .tower-pin::before{content:"";width:12px;height:12px;border:2px solid white;border-radius:50%;background:#08765c;box-shadow:0 1px 4px #123a35aa;box-sizing:border-box}
 .tower-pin-number{position:absolute;left:23px;top:50%;transform:translateY(-50%);padding:1px 3px;border-radius:4px;background:#163c33ea;color:white;font:700 10px/12px system-ui,sans-serif;white-space:nowrap}
 .tower-pin:active::before,.tower-pin:focus-visible::before{background:#ffd243}
+#towerLineDisplay{margin-top:6px;background:#fff;border:1px solid #bad3ca;border-radius:9px}
+#towerLineDisplay summary{cursor:pointer;padding:9px 10px;color:#174b3e;font-weight:700;font-size:14px}
+#lineDisplayControls{display:flex;gap:6px;padding:0 8px 4px}
+#lineDisplayControls button{margin:0;padding:6px 8px;width:auto;min-height:36px;color:#164639;background:#e2efe9;font-size:13px}
+#lineDisplayRows{max-height:min(27vh,220px);overflow:auto;overscroll-behavior:contain;padding:0 8px 4px}
+#lineDisplayRows label{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 3px;min-height:42px;border-bottom:1px solid #edf5f2;font-size:14px;cursor:pointer}
+#lineDisplayRows input{margin:0;padding:0;width:18px;height:18px;accent-color:#08765c}
+#lineDisplayRows small{color:#48645c;white-space:nowrap}
 #coordinateBackup{margin-top:8px}
 #coordinateBackup summary{cursor:pointer;padding:5px 0}
 #coordFile[hidden]{display:none}
@@ -105,6 +113,14 @@ aside{justify-items:end}
       <button id="applyCoords" type="button" hidden>좌표 복원 적용</button>
     </details>
   </div>
+  <details id="towerLineDisplay">
+    <summary id="lineDisplaySummary">선로 표시</summary>
+    <div id="lineDisplayControls">
+      <button type="button" id="showAllLines">전체 켜기</button>
+      <button type="button" id="hideAllLines">전체 끄기</button>
+    </div>
+    <div id="lineDisplayRows"></div>
+  </details>
 </div>
 <div id="found" aria-live="polite"></div>
 <div id="mapArea">
@@ -115,13 +131,13 @@ aside{justify-items:end}
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=112"></script>
+<script src="model.js?v=113"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=112"></script>
-<script src="sky-providers.js?v=112"></script>
+<script src="sky-locations.js?v=113"></script>
+<script src="sky-providers.js?v=113"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
-const lines=(parent.LedgerModel?.LINES||[]).map(({id,name,start,end,count})=>({
+const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({
   id,name,first:start??1,last:end??count
 }));
 function setupSearch(map,locations,ensureKakao){
@@ -218,12 +234,13 @@ function setupSearch(map,locations,ensureKakao){
     const row=document.createElement(point?'button':'div');
     const label=document.createElement('strong'),status=document.createElement('span');
     label.textContent=line.name+' · '+n+'호';
-    status.textContent=point?'지도에서 보기 ›':'위치 미등록';
+    status.textContent=!point?'위치 미등록':locations.isVisible(line.id)?'지도에서 보기 ›':'선로 켜고 지도에서 보기 ›';
     row.append(label,status);
     if(point){
       row.type='button';
       row.onclick=()=>{
         number.blur();
+        locations.showLine(line.id);
         locations.select(line.id,n);
         map.setCenter(point);
         found.replaceChildren();
@@ -232,6 +249,9 @@ function setupSearch(map,locations,ensureKakao){
     found.append(row);
   };
   number.onfocus=()=>{if(number.value&&!found.childElementCount)number.oninput()};
+  document.addEventListener('ledger:line-visibility',()=>{
+    if(!document.getElementById('towerSearch').hidden&&number.value&&found.childElementCount)number.oninput();
+  });
 }
 setupProviders(lines);
 </script>

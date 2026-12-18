@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=112,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=113,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -145,7 +145,7 @@ function render(){
   const recordedByLine=new Map(M.LINES.map(item=>[item.id,new Set()]));
   for(const record of records)if(isLedgerRecord(record)&&record.tower!==undefined)recordedByLine.get(record.lineId)?.add(record.tower);
   const fragment=document.createDocumentFragment();
-  for(const item of M.LINES){const b=document.createElement('button');b.className='linecard';const title=document.createElement('strong');title.textContent=item.name;const detail=document.createElement('span');detail.textContent='총 '+(item.total??item.count)+'기 · '+(item.total?'관리 '+(item.start??1)+'~'+(item.end??item.count)+'호 · ':'')+'등록 '+recordedByLine.get(item.id).size+'기';const arrow=document.createElement('span');arrow.textContent='›';const progress=document.createElement('progress');
+  for(const item of M.sortedLines()){const b=document.createElement('button');b.className='linecard';const title=document.createElement('strong');title.textContent=item.name;const detail=document.createElement('span');detail.textContent='총 '+(item.total??item.count)+'기 · '+(item.total?'관리 '+(item.start??1)+'~'+(item.end??item.count)+'호 · ':'')+'등록 '+recordedByLine.get(item.id).size+'기';const arrow=document.createElement('span');arrow.textContent='›';const progress=document.createElement('progress');
     progress.max=item.count;progress.value=recordedByLine.get(item.id).size;
     progress.setAttribute('aria-hidden','true');
     b.append(title,detail,progress,arrow);b.onclick=()=>{lineId=item.id;tower=item.start??1;circuit=1;$('search').value='';setTowerFilter('all');show('listView');};fragment.append(b);}
@@ -840,7 +840,7 @@ function fillPairedLineFields(name,record){
   $('upperPairedLine').value=record?.pairedLines?.upper||'';
   $('lowerPairedLine').value=record?.pairedLines?.lower||'';
   if(name==='철탑 기본정보'){
-    $('pairedLineNames').replaceChildren(...M.LINES.map(item=>new Option(item.name,item.name)));
+    $('pairedLineNames').replaceChildren(...M.sortedLines().map(item=>new Option(item.name,item.name)));
     for(const id of ['upperPairedLine','lowerPairedLine'])$(id).placeholder='예: '+line().name;
   }
   updatePairedLineFields();
