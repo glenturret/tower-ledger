@@ -35,10 +35,47 @@ function skyTrailGraphic(points){
   return {distance,groups:groups.filter(g=>g.paths.length)};
 }
 
+// Read only location samples and track boundaries, never GPX names, links or extensions.
+function parseLedgerTrailGPX(xml,limit){
+  if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('일반 GPX 파일만 가져올 수 있습니다.');
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const root=doc.documentElement;
+  if(root?.localName!=='gpx'||doc.getElementsByTagNameNS('*','parsererror').length||
+    !['','http://www.topografix.com/GPX/1/0','http://www.topografix.com/GPX/1/1'].includes(root.namespaceURI||''))
+      throw Error('GPX 파일 형식을 확인해 주세요.');
+  const ns=root.namespaceURI;
+  const children=(node,name)=>Array.from(node.children).filter(e=>e.localName===name&&e.namespaceURI===ns);
+  const tracks=children(root,'trk').map(t=>children(t,'trkseg')).filter(segments=>
+    segments.some(seg=>children(seg,'trkpt').length));
+  if(tracks.length>1)throw Error('한 철탑에 한 경로씩 가져올 수 있어요. 경로 하나만 담긴 GPX를 선택해 주세요.');
+  const points=[];
+  let firstTime;
+  for(const seg of tracks[0]||[]){
+    let broken=points.length>0, previousTime=NaN;
+    for(const pt of children(seg,'trkpt')){
+      const a=pt.getAttribute('lat')?.trim(), b=pt.getAttribute('lon')?.trim();
+      const lat=Number(a), lng=Number(b);
+      if(!a||!b||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+        broken=points.length>0; previousTime=NaN; continue;
+      }
+      const time=Date.parse(children(pt,'time')[0]?.textContent?.trim()||'');
+      if(Number.isFinite(time)&&firstTime===undefined)firstTime=time;
+      if(Number.isFinite(previousTime)&&Number.isFinite(time)&&(time<previousTime||time-previousTime>60000))
+        broken=points.length>0;
+      points.push({lat,lng,gap:broken});
+      if(points.length>limit)throw Error('기록이 너무 길어요. 6,000점 이하로 나눈 GPX를 선택해 주세요.');
+      broken=false; previousTime=time;
+    }
+  }
+  if(!skyTrailGraphic(points).distance)throw Error('파일에 이어진 이동 경로가 없어요. 실제로 기록한 GPX를 선택해 주세요.');
+  return {points,firstTime};
+}
+
 function setupTrails(map,lines,locations,startGps){
   const el=id=>document.getElementById(id);
   const box=el('trailBox'), line=el('trailLine'), number=el('trailNumber'), note=el('trailStatus');
   const start=el('trailStart'), stop=el('trailStop'), save=el('trailSave'), cancel=el('trailCancel');
+  const chooseGpx=el('trailImport'), gpxFile=el('trailGpxFile');
   const selected=()=>lines.find(l=>l.id===line.value);
   const key=()=>JSON.stringify([line.value,Number(number.value)]);
   let state='idle', points=[], started=0, lastGood=0, gap=false, timer, distance=0, savedDistance=0;
@@ -97,12 +134,14 @@ function setupTrails(map,lines,locations,startGps){
     const idle=state==='idle';
     start.hidden=!idle;
     start.disabled=!number.value||loading||readFailed;
+    chooseGpx.hidden=!idle;
+    chooseGpx.disabled=start.disabled;
     line.disabled=!idle;
     number.disabled=!idle||!line.value;
     stop.hidden=state!=='recording';
     save.hidden=state!=='review';
     save.disabled=!distance;
-    cancel.hidden=idle||state==='saving';
+    cancel.hidden=idle||state==='saving'||state==='importing';
     el('trailSummary').textContent=state==='recording'?'🔴 순시로 기록 중':(state==='review'||state==='saving')?'순시로 기록 · 저장 확인':'순시로 기록';
   }
   function showSaved(){
@@ -146,6 +185,34 @@ function setupTrails(map,lines,locations,startGps){
         signal(points.length?'GPS 대기 중 · 화면을 켜 둬 주세요.':'첫 GPS 위치를 기다리고 있어요.');
     },5000);
     startGps();
+  };
+  chooseGpx.onclick=()=>{
+    if(state==='idle'&&number.value&&!loading&&!readFailed)gpxFile.click();
+  };
+  gpxFile.onchange=async ()=>{
+    const file=gpxFile.files?.[0];
+    gpxFile.value='';
+    if(!file||state!=='idle'||!number.value||loading||readFailed)return;
+    if(file.size>5*1024*1024){
+      note.textContent='5MB 이하의 GPX 파일을 선택해 주세요.';
+      return;
+    }
+    state='importing'; controls();
+    note.textContent='GPX 경로를 기기에서 읽는 중입니다…';
+    try{
+      let xml;
+      try{xml=await file.text();}catch{throw Error('파일을 읽지 못했어요. 아이폰 파일 앱에 저장한 뒤 다시 선택해 주세요.');}
+      const imported=parseLedgerTrailGPX(xml,limit);
+      points=imported.points;
+      started=imported.firstTime??Date.now();
+      state='review'; draw(); controls();
+      if(map.getLevel()>5)map.zoom(map.getLevel()-5);
+      map.setCenter(points[0]);
+      note.textContent='GPX 미리보기 · '+size()+' · 맞는 철탑이면 순시로 저장을 누르세요.';
+    }catch(error){
+      state='idle'; points=[]; showSaved();
+      note.textContent=error.message||'GPX 경로를 가져오지 못했어요.';
+    }
   };
   stop.onclick=stopRecording;
   cancel.onclick=()=>{
