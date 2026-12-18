@@ -1,14 +1,21 @@
 // Coordinates at the UI boundary are always WGS84, independent of the map projection.
 function createSkyMap() {
   const overlays = new Set();
-  let engine;
+  let engine, trailHandle, trailGroups=[];
+  function drawTrail(){
+    trailHandle?.();
+    trailHandle=engine?.drawTrail(trailGroups);
+  }
   return {
     use(next) {
       for (const item of overlays) item.marker.remove();
       engine = next;
       for (const item of overlays) item.marker = engine.attach(item);
+      drawTrail();
       this.onZoom?.();
     },
+    clearTrailRendering(){trailHandle?.();trailHandle=null;},
+    trail(groups){trailGroups=groups;drawTrail();},
     getLevel: () => engine.level(),
     setCenter: point => engine.centerOn(point),
     zoom: delta => engine.zoom(delta),
@@ -43,6 +50,14 @@ function kakaoEngine(container, view, ui) {
   return {
     level: () => map.getLevel(),
     center: () => point(map.getCenter()),
+    drawTrail(groups){
+      const create=(path, color, weight) => new api.Polyline({map,path:path.map(coord),
+        strokeWeight:weight,strokeColor:color,strokeOpacity:1,strokeStyle:'solid',
+        endArrow:false,zIndex:0});
+      const paths=groups.flatMap(g=>g.paths.map(path=>({path,color:g.color})));
+      const layers=[...paths.map(p=>create(p.path,'#fff',8)),...paths.map(p=>create(p.path,p.color,5))];
+      return ()=>layers.forEach(layer=>layer.setMap(null));
+    },
     centerOn: p => map.setCenter(coord(p)),
     zoom: delta => map.setLevel(map.getLevel()-delta),
     resize() {
@@ -62,6 +77,14 @@ function kakaoEngine(container, view, ui) {
       return {remove:()=>overlay.setMap(null),raise:z=>overlay.setZIndex(z)};
     }
   };
+}
+
+function leafletTrail(map,groups){
+  const coords=p=>[p.lat,p.lng];
+  const draw=(group,color,weight)=>L.polyline(group.paths.map(path=>path.map(coords)),
+    {color,weight,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(map);
+  const layers=[...groups.map(g=>draw(g,'#fff',8)),...groups.map(g=>draw(g,g.color,5))];
+  return ()=>layers.forEach(layer=>layer.remove());
 }
 
 function esriEngine(container,view,ui,key,report) {
@@ -86,6 +109,7 @@ function esriEngine(container,view,ui,key,report) {
   return {
     level:()=>19-map.getZoom(),
     center:()=>map.getCenter(),
+    drawTrail:groups=>leafletTrail(map,groups),
     centerOn:p=>map.panTo(p,{animate:false}),
     zoom:delta=>map.setZoom(map.getZoom()+delta),
     resize,
@@ -128,6 +152,7 @@ function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
   return {
     level:()=>19-map.getZoom(),
     center:()=>map.getCenter(),
+    drawTrail:groups=>leafletTrail(map,groups),
     centerOn:p=>map.panTo(p,{animate:false}),
     zoom:delta=>map.setZoom(map.getZoom()+delta),
     show({center,level}){resize();map.setView(center,19-level,{animate:false});},
@@ -162,6 +187,23 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
     }
   });
   map.addControl(new api.AttributionControl({compact:true,customAttribution:'Powered by <a href="https://www.esri.com/">Esri</a>'}),'bottomleft');
+  const routeSource='ledger-inspection-trail';
+  let routeData, disposed=false;
+  function renderRoute(){
+    if(disposed||!routeData)return;
+    const existing=map.getSource(routeSource);
+    if(existing){existing.setData(routeData);return;}
+    if(!map.isStyleLoaded())return;
+    map.addSource(routeSource,{type:'geojson',data:routeData});
+    for(const [suffix,color,width] of [['border','#fff',8],['color',['get','color'],5]]){
+      if(!map.getLayer(routeSource+'-'+suffix))map.addLayer({
+        id:routeSource+'-'+suffix,source:routeSource,type:'line',
+        layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':width}
+      });
+    }
+  }
+  map.on('load',renderRoute);
+  map.on('idle',()=>{if(routeData&&!map.getSource(routeSource))renderRoute();});
   let ready=false;
   map.on('load',()=>{ready=true;report('');});
   map.on('error',()=>{if(!ready)report('Esri 회전 지도를 불러오지 못했습니다. 기본 모드로 열 수 있어요.');});
@@ -171,13 +213,24 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
   return {
     level:()=>18-map.getZoom(),
     center:()=>map.getCenter().wrap(),
+    drawTrail(groups){
+      if(disposed)return ()=>{};
+      const set=featureList=>{
+        routeData={type:'FeatureCollection',features:featureList};
+        renderRoute();
+      };
+      set(groups.map(g=>({type:'Feature',properties:{color:g.color},geometry:{
+        type:'MultiLineString',coordinates:g.paths.map(path=>path.map(lngLat))
+      }})));
+      return ()=>{if(!disposed)set([]);};
+    },
     centerOn:p=>map.jumpTo({center:lngLat(p)}),
     zoom:delta=>map.zoomTo(map.getZoom()+delta,{duration:160}),
     resize:()=>map.resize(),
     show({center,level}){map.resize();map.jumpTo({center:lngLat(center),zoom:zoomFor(level)});},
     bearing:()=>map.getBearing(),
     north:()=>map.resetNorth({duration:220}),
-    destroy:()=>map.remove(),
+    destroy(){disposed=true;map.remove();},
     attach({point,content,zIndex}){
       const pin=content.classList.contains('tower-pin');
       const shell=document.createElement('div');
@@ -212,7 +265,7 @@ function setupProviders(lines) {
   const defaultPoint={lat:36.3,lng:127.8};
   const containers={kakao:el('map'),esri:el('esriMap')};
   const names={kakao:'카카오 스카이뷰',esri:'Esri 위성지도'};
-  let active, choice, initialized=false, retry=false, basicMode=false;
+  let active, choice, initialized=false, retry=false, basicMode=false, trails;
   const north=el('mapNorth'), northArrow=el('mapNorthArrow');
   function showBearing(value){
     northArrow.style.transform='rotate('+(-value)+'deg)';
@@ -256,6 +309,7 @@ function setupProviders(lines) {
     notice.replaceChildren();
     for(const [name,container] of Object.entries(containers))container.hidden=name!==id;
     if(replace){
+      if(id===active)ui.clearTrailRendering();
       engines[id]?.destroy();
       delete engines[id];
     }
@@ -272,6 +326,13 @@ function setupProviders(lines) {
     ui.use(engines[id]);
     if(!initialized){
       const locations=setupLocations(ui,lines);
+      trails=setupTrails(ui,lines,locations,()=>{
+        if(!mayWatch&&!locate.hasAttribute('aria-busy'))void locateUser(true);
+        else startLiveLocation();
+      });
+      locations.onSelect=trails.select;
+      locations.blockTowerOpen=()=>trails.isBusy();
+      if(window.frameElement)window.frameElement.hasUnsavedTrail=trails.isBusy;
       setupSearch(ui,locations,ensureKakao);
       initialized=true;
       locateUser(true);
@@ -389,6 +450,7 @@ function setupProviders(lines) {
       try{
         const {point,accuracy}=locationPoint(fix);
         lastFixTime=fix.timestamp;
+        trails?.receive(fix);
         plotPosition(point);
         if(centerFirst&&!autoMoveCancelled){
           const level=ui.getLevel(), targetLevel=accuracy<=200?4:7;
@@ -401,6 +463,7 @@ function setupProviders(lines) {
     };
     const fail=error=>{
       if(epoch!==watchEpoch)return;
+      trails?.signal(error?.code===1?'위치 접근을 허용해야 기록할 수 있어요.':'GPS 신호를 기다리는 중입니다.');
       if(error?.code===0||error?.code===1){
         mayWatch=false;
         stopLiveLocation();
@@ -479,6 +542,7 @@ function setupProviders(lines) {
         :error?.code===3?'위치 확인이 지연됐어요. 잠시 후 ‘내 위치’를 다시 눌러 주세요.'
         :'현재 위치를 확인하지 못했어요. 잠시 후 ‘내 위치’를 다시 눌러 주세요.';
       showLocationStatus(message);
+      trails?.signal(message);
       if(error?.code!==0&&error?.code!==1){mayWatch=true;startLiveLocation(automatic);}
     }finally{
       if(attempt===locationAttempt)locate.removeAttribute('aria-busy');

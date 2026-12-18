@@ -76,6 +76,18 @@ aside{justify-items:end}
 #coordinateBackup{margin-top:8px}
 #coordinateBackup summary{cursor:pointer;padding:5px 0}
 #coordFile[hidden]{display:none}
+#trailBox{margin-top:6px;background:white;border:1px solid #bad3ca;border-radius:9px}
+#trailBox summary{cursor:pointer;padding:9px 10px;font-weight:700;font-size:14px}
+#trailBox summary:focus-visible{outline:2px solid #146551}
+#trailControls{padding:0 8px 6px}
+#trailTargets,#trailActions{display:flex;gap:6px}
+#trailLine{flex:2}#trailNumber{flex:1}
+#trailTargets select{width:0;height:44px}
+#trailActions button{margin:3px 0;width:auto;padding:4px 10px;font-size:14px}
+#trailStop{background:#a62338}
+#trailCancel{background:#e4eee9;color:#163e34}
+#trailStatus{margin:4px 0;font-size:13px}
+#trailLegend{height:4px;margin:0 0 4px;border-radius:9px;background:linear-gradient(90deg,#eb3343,#ff8222,#eab308,#17a856,#12a8cf,#396af2,#8b43dc)}
 </style>
 </head>
 <body>
@@ -118,6 +130,23 @@ aside{justify-items:end}
       <button id="applyCoords" type="button" hidden>좌표 복원 적용</button>
     </details>
   </div>
+  <details id="trailBox">
+    <summary id="trailSummary">순시로 기록</summary>
+    <div id="trailControls">
+      <div id="trailLegend" aria-hidden="true"></div>
+      <div id="trailTargets">
+        <select id="trailLine" aria-label="순시로 도착 선로"></select>
+        <select id="trailNumber" aria-label="순시로 도착 철탑"></select>
+      </div>
+      <p id="trailStatus" role="status">선로와 철탑을 선택하세요.</p>
+      <div id="trailActions">
+        <button type="button" id="trailStart" disabled>기록 시작</button>
+        <button type="button" id="trailStop" hidden>기록 종료</button>
+        <button type="button" id="trailSave" hidden>순시로 저장</button>
+        <button type="button" id="trailCancel" hidden>취소</button>
+      </div>
+    </div>
+  </details>
   <details id="towerLineDisplay">
     <summary id="lineDisplaySummary">선로 표시</summary>
     <div id="lineDisplayControls">
@@ -136,10 +165,11 @@ aside{justify-items:end}
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><button id="mapNorth" type="button" hidden title="북쪽 위로 돌리기"><span id="mapNorthArrow" aria-hidden="true">▲</span>북쪽</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=117"></script>
+<script src="model.js?v=118"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=117"></script>
-<script src="sky-providers.js?v=117"></script>
+<script src="sky-locations.js?v=118"></script>
+<script src="sky-trails.js?v=118"></script>
+<script src="sky-providers.js?v=118"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({

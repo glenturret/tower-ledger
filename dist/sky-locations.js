@@ -28,10 +28,12 @@ function setupLocations(map, lines) {
       pin.overlay=null;
     }
   }
+  const hooks={};
   function select(id,n) {
     pins.get(selectedKey)?.overlay?.setZIndex(2);
     selectedKey = key(id,n);
     pins.get(selectedKey)?.overlay?.setZIndex(4);
+    hooks.onSelect?.(id,n);
   }
   function refreshControls(){
     let shown=0, total=0, shownTowers=0;
@@ -94,8 +96,8 @@ function setupLocations(map, lines) {
     pin.title = fullName + ' ' + n + '호';
     pin.setAttribute('aria-label', fullName + ' ' + n + '호 상세 보기');
     pin.onclick = event => {
-      if (phase !== 'idle') return;
       event.stopPropagation();
+      if (phase !== 'idle' || hooks.blockTowerOpen?.()) return;
       select(id,n);
       parent.postMessage({type:'sky:edit', lineId:id, tower:n}, location.origin);
     };
@@ -211,5 +213,5 @@ function setupLocations(map, lines) {
     pinAt(id,n,{lat,lng});
   },onFinish(){clearDraft();refreshControls();}});
   refreshControls();
-  return {point:(id,n) => pins.get(key(id,n))?.point, isVisible, showLine:id=>setVisibility([id],true), select, cancel:clearDraft};
+  return Object.assign(hooks,{point:(id,n) => pins.get(key(id,n))?.point, isVisible, showLine:id=>setVisibility([id],true), select, cancel:clearDraft});
 }
