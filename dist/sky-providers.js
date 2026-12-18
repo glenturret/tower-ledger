@@ -218,50 +218,64 @@ function setupProviders(lines) {
     locationStatus.textContent=message;
     if(temporary)locationMessageTimer=setTimeout(()=>{locationStatus.textContent='';},5000);
   }
-  function locateUser(automatic=false){
-    if(locate.disabled||!active)return;
-    if(!navigator.geolocation){
-      showLocationStatus('이 브라우저에서는 현재 위치를 사용할 수 없습니다.');
-      return;
+  let locationAttempt=0;
+  function requestPosition(options,initial){
+    if(typeof window.frameElement?.readLedgerPosition==='function'){
+      return window.frameElement.readLedgerPosition(options,initial);
     }
-    const finish=()=>{
-      locate.disabled=false;
-      locate.removeAttribute('aria-busy');
-    };
-    const failed=error=>{
-      finish();
-      if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
-      const message=error?.code===1?'위치 접근이 꺼져 있습니다. 휴대폰 설정에서 위치 권한을 확인해 주세요.'
-        :error?.code===3?'현재 위치를 찾는 데 시간이 걸립니다. 하늘이 보이는 곳에서 다시 눌러주세요.'
-        :'현재 위치를 확인하지 못했습니다. 잠시 후 다시 눌러주세요.';
-      showLocationStatus(message);
-    };
-    locate.disabled=true;
+    return new Promise((resolve,reject)=>{
+      if(!navigator.geolocation){reject({code:0});return;}
+      const timer=setTimeout(()=>reject({code:3}),options.timeout+3500);
+      navigator.geolocation.getCurrentPosition(
+        position=>{clearTimeout(timer);resolve(position);},
+        error=>{clearTimeout(timer);reject(error);},options
+      );
+    });
+  }
+  async function locateUser(automatic=false){
+    if(!active)return;
+    const attempt=++locationAttempt;
+    const fast={enableHighAccuracy:false,timeout:7500,maximumAge:30000};
+    const precise={enableHighAccuracy:true,timeout:10000,maximumAge:0};
     locate.setAttribute('aria-busy','true');
     showLocationStatus('현재 위치를 확인하는 중입니다…');
     try{
-      navigator.geolocation.getCurrentPosition(({coords})=>{
-        try{
-          const point={lat:coords.latitude,lng:coords.longitude};
-          if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng)){
-            failed({code:2});
-            return;
-          }
-          if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
-          locationMarker?.setMap(null);
-          const dot=document.createElement('span');
-          dot.className='my-location-dot';
-          dot.setAttribute('role','img');
-          dot.setAttribute('aria-label','내 현재 위치');
-          locationMarker=ui.overlay(point,dot,5);
-          const level=ui.getLevel();
-          const targetLevel=coords.accuracy<=200?4:7;
-          if(level>targetLevel)ui.zoom(level-targetLevel);
-          ui.setCenter(point);
-          showLocationStatus(coords.accuracy>200?'대략적인 내 위치입니다.':'내 위치로 이동했습니다.',true);
-        }finally{finish();}
-      },failed,{enableHighAccuracy:true,timeout:automatic?8000:12000,maximumAge:0});
-    }catch{failed({code:2});}
+      let fix;
+      try{
+        fix=await requestPosition(automatic?fast:precise,automatic);
+      }catch(error){
+        if(error?.code===0||error?.code===1||attempt!==locationAttempt)throw error;
+        if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
+        fix=await requestPosition(automatic?precise:fast,false);
+      }
+      if(attempt!==locationAttempt)return;
+      if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
+      const {latitude:lat,longitude:lng,accuracy}=fix.coords;
+      if(!Number.isFinite(lat)||!Number.isFinite(lng)||!Number.isFinite(accuracy))throw {code:2};
+      const point={lat,lng};
+      locationMarker?.setMap(null);
+      const dot=document.createElement('span');
+      dot.className='my-location-dot';
+      dot.setAttribute('role','img');
+      dot.setAttribute('aria-label','내 현재 위치');
+      locationMarker=ui.overlay(point,dot,5);
+      const level=ui.getLevel();
+      const targetLevel=accuracy<=200?4:7;
+      if(level>targetLevel)ui.zoom(level-targetLevel);
+      ui.setCenter(point);
+      const radius=accuracy>=1000?(accuracy/1000).toFixed(1)+'km':Math.max(1,Math.round(accuracy))+'m';
+      showLocationStatus(accuracy>200?'대략적인 위치 · 오차 약 '+radius:'내 위치 · 오차 약 '+radius,accuracy<=200);
+    }catch(error){
+      if(attempt!==locationAttempt)return;
+      if(automatic&&autoMoveCancelled){showLocationStatus('');return;}
+      const message=error?.code===0?'이 브라우저에서는 위치를 사용할 수 없어요.'
+        :error?.code===1?'위치 접근이 차단돼 있어요. 아이폰의 위치 서비스와 이 사이트의 위치 권한을 확인해 주세요.'
+        :error?.code===3?'위치 확인이 지연됐어요. 잠시 후 ‘내 위치’를 다시 눌러 주세요.'
+        :'현재 위치를 확인하지 못했어요. 잠시 후 ‘내 위치’를 다시 눌러 주세요.';
+      showLocationStatus(message);
+    }finally{
+      if(attempt===locationAttempt)locate.removeAttribute('aria-busy');
+    }
   }
   locate.onclick=()=>locateUser();
   el('plus').onclick=()=>ui.zoom(1);

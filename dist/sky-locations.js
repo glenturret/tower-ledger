@@ -26,10 +26,7 @@ function setupLocations(map, lines) {
     pin.type = 'button';
     pin.className = 'tower-pin';
     const fullName = lines.find(l => l.id === id).name.replace(/^(\d+)\s*kv\s*/i,'$1kV ');
-    const numberLabel = document.createElement('span');
-    numberLabel.className = 'pin-number';
-    numberLabel.textContent = n + '호';
-    pin.append(fullName, numberLabel);
+    pin.title = fullName + ' ' + n + '호';
     pin.setAttribute('aria-label', fullName + ' ' + n + '호 상세 보기');
     pin.onclick = event => {
       if (phase !== 'idle') return;
