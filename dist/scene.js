@@ -410,7 +410,7 @@ if(['left','right'].includes(oneSide)&&(!fourCircuits||highlighted)){
 }
 const arresters=Array.isArray(s.arresterCircuits)?s.arresterCircuits.filter(value=>['#1','#2'].includes(value)):[];
 if(arresters.length){
-  const y=fourCircuits?(highlighted==='upper'?199:highlighted==='lower'?346:267):armLevels[1][0];
+  const y=fourCircuits?(highlighted==='upper'?199:highlighted==='lower'?346:199):armLevels[1][0];
   for(const circuit of arresters){
     const number=Number(circuit.slice(1));
     const side=['left','right'].includes(oneSide)?(number===1?oneSide:oneSide==='left'?'right':'left'):(number===1?'left':'right');
@@ -418,25 +418,28 @@ if(arresters.length){
     const sign=side==='left'?-1:1;
     const tip=320+sign*w;
     const scale=stringScale;
+    const tension=s.insulatorType==='내장';
+    const topStringY=y-(tension?((Math.max(1,s.stringCount||1)-1)*9*scale):0);
     const positions=['Supply','Load'].filter(direction=>s.arresterSides?.includes('arrester'+number+direction));
     const rows=positions.length?positions:[''];
     x+='<g data-kind="surge-arrester" data-circuit="'+circuit+'" data-side="'+side+'" aria-label="'+circuit+' 피뢰기"><title>'+circuit+' 피뢰기 · 형상 참고용</title>';
     rows.forEach((direction,i)=>{
-      const ty=y-(17+i*9)*scale;
+      const ty=topStringY-(6+i*10)*scale;
       x+='<g data-arrester-direction="'+direction+'" transform="translate('+tip+' '+ty+') scale('+sign*scale+' '+scale+')">';
-      // Two horizontal ribbed bodies, with facing ends separated in the sketch.
-      path('M2 13 V0 H5 M45 0 H49 V13','#49616e',2);
-      for(const [a,b] of [[5,22],[29,45]]){
+      // Match the pictured profile: short ribbed ends above the long main string.
+      const foot=6+i*10;
+      path('M4 '+foot+' L7 0 H9 M37 0 H40 L45 '+foot,'#49616e',2);
+      for(const [a,b] of [[8,19],[31,41]]){
         path('M'+a+' 0 H'+b,'#4b6269',3);
         for(let j=a+2;j<b-1;j+=2.8){
           x+='<ellipse cx="'+j+'" cy="0" rx=".95" ry="3.9" fill="#54727e" stroke="#2a4451" stroke-width=".45"/>';
         }
       }
-      path('M22 0 H24 M27 0 H29','#778992',1.25);
+      path('M19 0 H22 M28 0 H31','#778992',1.25);
       x+='</g>';
     });
     const cx=tip+sign*24*scale;
-    text(cx,y-(23+9*(rows.length-1))*scale,circuit+' 피뢰기','#345260',10);
+    text(cx,topStringY-(13+10*(rows.length-1))*scale,circuit+' 피뢰기','#345260',10);
     x+='</g>';
   }
   if(!['left','right'].includes(oneSide))text(320,y+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);

@@ -278,15 +278,15 @@ function buildTower(state,activePair){
           // Photo-inspired silhouette, not electrical dimensions or installation guidance.
           for(const depth of positions.length?positions:[1]){
             const span=tension?length:four?5.2:8.4;
-            const baseY=tension?y:y-2.3;
-            const bodyY=baseY+(four?2:2.7);
+            const topStringY=tension?y+(Math.max(1,state.stringCount||1)-1)*(four?1.5:2)/2:y-2.3;
+            const bodyY=topStringY+(four?1.1:1.4);
             const p=t=>[tip,bodyY,depth*span*t];
-            beam([tip,baseY,depth*span*.1],p(.1),.42,metal);
-            beam([tip,baseY,depth*span*.92],p(.92),.42,metal);
-            string(p(.1),p(.45),7,ribs,four ? .42 : .57);
-            string(p(.58),p(.92),7,ribs,four ? .42 : .57);
-            beam(p(.45),p(.49),.16,metal);
-            beam(p(.54),p(.58),.16,metal);
+            beam([tip,topStringY,depth*span*.08],p(.15),.36,metal);
+            beam([tip,topStringY,depth*span*.94],p(.86),.36,metal);
+            string(p(.15),p(.38),6,ribs,four ? .36 : .47);
+            string(p(.64),p(.86),6,ribs,four ? .36 : .47);
+            beam(p(.38),p(.44),.16,metal);
+            beam(p(.58),p(.64),.16,metal);
           }
         }
       }
