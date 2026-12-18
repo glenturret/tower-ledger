@@ -90,6 +90,14 @@ const ARC_FITTING_KEYS=['horn1','ring1','horn2','ring2'];
 function arresterPresence(record,n){
   return record?.arresterPresence?.[n]??(arresterLocations(record).includes('#'+n)?'yes':'');
 }
+function protectionType(arrester,insulator,n){
+  if(arrester?.status==='초기화')return '';
+  const saved=arrester?.protectionTypes?.[n];
+  if(saved)return saved;
+  const hasArrester=arresterPresence(arrester,n)==='yes';
+  const hasArc=!arrester?.ignoreLegacyArc&&['horn','ring'].some(key=>insulator?.arcFittings?.[key+n]==='yes');
+  return hasArrester&&hasArc?'conflict':hasArrester?'arrester':hasArc?'arc':'';
+}
 function arcFittingLabel(record){
   return [1,2].flatMap(n=>{
     const values=[['horn','아킹혼'],['ring','아킹링']].flatMap(([key,label])=>{
@@ -109,7 +117,10 @@ function arresterLabel(record){
       return record.arresterSides?.includes(s.id)?[s.label]:[];
     });
     if(circuits.includes(circuit)&&!sides.some(s=>record.arresterSides?.includes(s.id)))labels.push('방향 미지정');
-    if(arresterPresence(record,Number(circuit.slice(1)))==='no')return circuit+' 없음';
+    const n=Number(circuit.slice(1));
+    if(record?.protectionTypes?.[n]==='arc')return circuit+' 아킹혼·링';
+    if(record?.protectionTypes?.[n]==='arrester')return circuit+' 피뢰기'+(labels.length?' · '+labels.join(' · '):'');
+    if(arresterPresence(record,n)==='no')return circuit+' 없음';
     return labels.length?circuit+' '+labels.join(' · '):'';
   }).filter(Boolean).join(' / ')||(record?.arresterPresence?'미확인':'미설치');
 }
@@ -165,6 +176,7 @@ if(r.spacerCount!==undefined&&(!Number.isSafeInteger(r.spacerCount)||r.spacerCou
 if(r.supportInsulatorCount!==undefined&&![1,2,3,4].includes(r.supportInsulatorCount))throw Error('지지애자는 1조~4조입니다.');for(const value of [r.groundDamper1,r.groundDamper2,...GROUND_KEYS.map(key=>r[key])]){
   if(value!==undefined&&(!Number.isSafeInteger(value)||value<0))throw Error('가공지선 댐퍼 개수를 확인해주세요.');
 }if(r.opgwBoxInstalled!==undefined&&typeof r.opgwBoxInstalled!=='boolean')throw Error('OPGW 제어함 설치 여부를 확인해주세요.');if(r.groundWires!==undefined&&!validGround(r.groundWires))throw Error('가공지선 구성과 방향을 확인해주세요.');if(data.version===4&&r.part==='가공지선'&&!validGround(r.groundWires))throw Error('가공지선 정보가 없습니다.');if(r.groundWires?.count===2&&(r.groundWires.leftNo||r.groundWires.rightNo)&&!validNumbers(r.groundWires))throw Error('가공지선 번호를 확인해주세요.');if(r.lampUnits&&(!LAMP_KEYS.every(k=>['','미설치',...CHOICES['항공등']].includes(r.lampUnits[k]))))throw Error('항공등 광도를 확인해주세요.');for(const [v,min,max] of [[r.insulatorYear,1900,9999],[r.insulatorDiscs,1,999]])if(v!==undefined&&(!Number.isInteger(v)||v<min||v>max))throw Error('애자련 연도와 장수를 확인해주세요.');if(r.circuit!==undefined&&![1,2].includes(r.circuit))throw Error('회선 번호를 확인해주세요.');if(r.towerType!==undefined&&(typeof r.towerType!=='string'||r.towerType.length>60))throw Error('철탑 형태를 확인해주세요.');if(r.towerPaintColor!==undefined&&!['친환경','항공도장','은분'].includes(r.towerPaintColor))throw Error('철탑 도장색상을 확인해주세요.');if(r.towerHeight!==undefined&&(!Number.isFinite(r.towerHeight)||r.towerHeight<0.01||r.towerHeight>999))throw Error('철탑 높이를 확인해주세요.');if(r.part==='피뢰기'&&!(r.arresterCircuits===undefined?CHOICES['피뢰기'].includes(r.arresterCircuit):Array.isArray(r.arresterCircuits)&&new Set(r.arresterCircuits).size===r.arresterCircuits.length&&r.arresterCircuits.every(value=>CHOICES['피뢰기'].includes(value))))throw Error('피뢰기 설치 회선을 확인해주세요.');if(r.arcFittings!==undefined&&(!r.arcFittings||typeof r.arcFittings!=='object'||Array.isArray(r.arcFittings)||!Object.entries(r.arcFittings).every(([k,v])=>ARC_FITTING_KEYS.includes(k)&&['yes','no'].includes(v))))throw Error('아킹혼·아킹링 설치 여부를 확인해주세요.');
+if(r.protectionTypes!==undefined&&(!r.protectionTypes||typeof r.protectionTypes!=='object'||Array.isArray(r.protectionTypes)||!Object.entries(r.protectionTypes).every(([n,v])=>['1','2'].includes(n)&&['arrester','arc'].includes(v)&&(v==='arrester')===arresterLocations(r).includes('#'+n))))throw Error('회선별 피뢰기·아킹혼·링을 확인해주세요.');
 if(r.arresterPresence!==undefined&&(!r.arresterPresence||typeof r.arresterPresence!=='object'||Array.isArray(r.arresterPresence)||!Object.entries(r.arresterPresence).every(([n,v])=>['1','2'].includes(n)&&['yes','no'].includes(v)&&(v==='yes')===arresterLocations(r).includes('#'+n))))throw Error('피뢰기 설치 여부를 확인해주세요.');
 if(r.arresterCounts!==undefined){
   const counts=r.arresterCounts;
@@ -173,5 +185,5 @@ if(r.arresterCounts!==undefined){
   const sides=r.arresterSides;
   if(!Array.isArray(sides)||new Set(sides).size!==sides.length||!sides.every(id=>ARRESTER_SIDES.some(s=>s.id===id&&arresterLocations(r).includes(s.circuit))))throw Error('피뢰기 설치 방향을 확인해주세요.');
 }if(r.ballCircuits!==undefined&&!validBallCircuits(r.ballCircuits,r.ballCount))throw Error('회선별 항공구 개수와 색상을 확인해주세요.');if(r.lampSides!==undefined&&(!r.lampSides||!['upper','lower'].every(level=>['','left','right'].includes(r.lampSides[level]))))throw Error('항공장애등 위치를 확인해주세요.');if(r.towerNumberPlate!==undefined&&!['부착','미부착','미확인'].includes(r.towerNumberPlate))throw Error('철탑 번호찰 부착 여부를 확인해주세요.');if(r.nationalPointPlate!==undefined&&!['부착','미부착','미확인'].includes(r.nationalPointPlate))throw Error('국가지점번호찰 부착 여부를 확인해주세요.');if(r.towerCircuitCount!==undefined&&![2,4].includes(r.towerCircuitCount))throw Error('철탑 회선 수를 확인해주세요.');if(r.pairedLines!==undefined&&(r.towerCircuitCount!==4||!r.pairedLines||!['upper','lower'].every(position=>typeof r.pairedLines[position]==='string'&&r.pairedLines[position].length<=80)||(r.pairedLines.upper&&r.pairedLines.upper===r.pairedLines.lower)))throw Error('병가선로 배치를 확인해주세요.');ids.add(r.id);return migrate(r);});return records;}
-const api={ARC_FITTING_KEYS,arcFittingLabel,arresterPresence,sortedLines,groundCircuit,GROUND_KEYS,groundCounts,stringLabel,validStrings,poleType,tubularPoleProfile,steelPoleProfile,ARRESTER_SIDES,arresterLabel,DAMPER_KEYS,checklistFields,checkedValues,LINES,PARTS,CHOICES,migrate,latest,label,scene,validate,groundLabel,validGround,validNumbers,LAMP_KEYS,lampIntensity,sharedPart,arresterLocations,ballLabel,validBallCircuits};if(typeof module!=='undefined')module.exports=api;else root.LedgerModel=api;
+const api={protectionType,ARC_FITTING_KEYS,arcFittingLabel,arresterPresence,sortedLines,groundCircuit,GROUND_KEYS,groundCounts,stringLabel,validStrings,poleType,tubularPoleProfile,steelPoleProfile,ARRESTER_SIDES,arresterLabel,DAMPER_KEYS,checklistFields,checkedValues,LINES,PARTS,CHOICES,migrate,latest,label,scene,validate,groundLabel,validGround,validNumbers,LAMP_KEYS,lampIntensity,sharedPart,arresterLocations,ballLabel,validBallCircuits};if(typeof module!=='undefined')module.exports=api;else root.LedgerModel=api;
 })(globalThis);
