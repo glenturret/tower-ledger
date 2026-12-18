@@ -7,6 +7,7 @@
 <title>카카오 · Esri 위성지도</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="vendor/esri-leaflet-vector/maplibre-gl.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.16.0/dist/maplibre-gl.css" integrity="sha384-mnM9NG1099tBMNxdDQNDKIxYcn/fmqQXFJvbT5l1MsrWvzfxBEffceBsw75/cW2R" crossorigin="anonymous">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f8f6;color:#173c33;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
 form{max-width:480px;margin:auto;padding:20px}h1{font-size:22px;margin:0}p{font-size:14px;color:#49655d}output,input,button{display:block;width:100%;border:1px solid #bdcfc7;border-radius:10px;font:inherit;padding:11px;margin:7px 0 16px}
@@ -53,6 +54,10 @@ aside button{width:46px;height:46px;margin:0;background:white;color:#134d40;box-
 aside{justify-items:end}
 #myLocation{width:76px;padding:0 6px;font-size:13px;white-space:nowrap}
 #myLocation:disabled{opacity:.7}
+#mapNorth{display:grid;place-content:center;justify-items:center;font-size:10px;line-height:1;padding:2px}
+#mapNorthArrow{display:block;font-size:21px;color:#a82e33}
+#esriMap .sky-native-marker{will-change:transform}
+#esriMap .maplibregl-ctrl-attrib{max-width:calc(100vw - 34px);color:#1c3c35}
 #locationStatus{max-width:min(230px,72vw);margin:0;padding:7px 9px;border-radius:8px;background:white;color:#153b33;font-size:13px;box-shadow:0 1px 7px #0003}
 #locationStatus:empty{display:none}
 .my-location-dot{display:block;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#176cff;box-shadow:0 0 0 3px #176cff55;box-sizing:border-box;pointer-events:none}
@@ -128,13 +133,13 @@ aside{justify-items:end}
 <div id="esriMap" aria-label="Esri 위성지도" hidden></div>
 <button id="changeMap" type="button"></button>
 <div id="mapNotice" role="status"></div>
-<aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
+<aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><button id="mapNorth" type="button" hidden title="북쪽 위로 돌리기"><span id="mapNorthArrow" aria-hidden="true">▲</span>북쪽</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=114"></script>
+<script src="model.js?v=115"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=114"></script>
-<script src="sky-providers.js?v=114"></script>
+<script src="sky-locations.js?v=115"></script>
+<script src="sky-providers.js?v=115"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({

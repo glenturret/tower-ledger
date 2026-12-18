@@ -105,10 +105,61 @@ function esriEngine(container,view,ui,key,report) {
   };
 }
 
-function loadSkyScript(src) {
+function esriRotatingEngine(container,view,ui,style,key,report,rotate){
+  const api=window.maplibregl;
+  const lngLat=p=>[p.lng,p.lat];
+  // A 512 px MapLibre tile corresponds to the previous 256 px zoom plus one.
+  const zoomFor=level=>18-level;
+  const map=new api.Map({
+    container,style,center:lngLat(view.center),zoom:zoomFor(view.level),minZoom:3,maxZoom:18,
+    minPitch:0,maxPitch:0,touchZoomRotate:true,touchPitch:false,dragRotate:true,pitchWithRotate:false,
+    attributionControl:false,renderWorldCopies:false,
+    transformRequest(url){
+      const target=new URL(url,location.href);
+      if(target.protocol==='https:'&&/^(i?basemaps-api|basemapstyles-api)\.arcgis\.com$/.test(target.hostname)&&!target.searchParams.has('token')){
+        target.searchParams.set('token',key);
+        return {url:target.href};
+      }
+      return {url};
+    }
+  });
+  map.addControl(new api.AttributionControl({compact:true,customAttribution:'Powered by <a href="https://www.esri.com/">Esri</a>'}),'bottomleft');
+  let ready=false;
+  map.on('load',()=>{ready=true;report('');});
+  map.on('error',()=>{if(!ready)report('Esri 회전 지도를 불러오지 못했습니다. 기본 모드로 열 수 있어요.');});
+  map.on('rotate',()=>rotate(map.getBearing()));
+  map.on('zoomend',()=>ui.onZoom?.());
+  map.on('click',e=>{if(!e.originalEvent?.target?.closest?.('.sky-native-marker'))ui.onPick(e.lngLat.wrap());});
+  return {
+    level:()=>18-map.getZoom(),
+    center:()=>map.getCenter().wrap(),
+    centerOn:p=>map.jumpTo({center:lngLat(p)}),
+    zoom:delta=>map.zoomTo(map.getZoom()+delta,{duration:160}),
+    resize:()=>map.resize(),
+    show({center,level}){map.resize();map.jumpTo({center:lngLat(center),zoom:zoomFor(level)});},
+    bearing:()=>map.getBearing(),
+    north:()=>map.resetNorth({duration:220}),
+    destroy:()=>map.remove(),
+    attach({point,content,zIndex}){
+      const pin=content.classList.contains('tower-pin');
+      const shell=document.createElement('div');
+      shell.className='sky-native-marker';
+      shell.style.pointerEvents=pin?'auto':'none';
+      shell.style.zIndex=String(zIndex);
+      shell.append(content);
+      if(pin)shell.addEventListener('click',e=>e.stopPropagation());
+      const marker=new api.Marker({element:shell,anchor:'center',rotationAlignment:'viewport',pitchAlignment:'viewport'})
+        .setLngLat(lngLat(point)).addTo(map);
+      return {remove:()=>marker.remove(),raise:z=>{shell.style.zIndex=String(z);}};
+    }
+  };
+}
+
+function loadSkyScript(src,integrity) {
   return new Promise((resolve,reject)=>{
     const script=document.createElement('script');
     script.src=src;
+    if(integrity){script.integrity='sha384-'+integrity;script.crossOrigin='anonymous';}
     script.onload=resolve;
     script.onerror=reject;
     document.head.append(script);
@@ -123,7 +174,13 @@ function setupProviders(lines) {
   const defaultPoint={lat:36.3,lng:127.8};
   const containers={kakao:el('map'),esri:el('esriMap')};
   const names={kakao:'카카오 스카이뷰',esri:'Esri 위성지도'};
-  let active, choice, initialized=false, retry=false;
+  let active, choice, initialized=false, retry=false, basicMode=false;
+  const north=el('mapNorth'), northArrow=el('mapNorthArrow');
+  function showBearing(value){
+    northArrow.style.transform='rotate('+(-value)+'deg)';
+    north.setAttribute('aria-label','북쪽 위로 돌리기 · 지도 방향 '+Math.round((value+360)%360)+'도');
+  }
+  north.onclick=()=>engines[active]?.north?.();
   function configure(provider,force=false) {
     choice=provider;
     retry=force;
@@ -145,9 +202,15 @@ function setupProviders(lines) {
       button.textContent='Esri 다시 연결';
       button.onclick=()=>openProvider('esri',true);
       notice.append(button);
+      if(engines.esri?.north){
+        const basic=document.createElement('button');
+        basic.textContent='회전 없이 기본 모드로 열기';
+        basic.onclick=()=>openProvider('esri',true,true);
+        notice.append(basic);
+      }
     }
   }
-  function display(id,key,replace=false){
+  function display(id,key,replace=false,style=null){
     const previous=engines[active];
     const view=previous?{center:previous.center(),level:previous.level()}:{center:defaultPoint,level:12};
     form.hidden=true;
@@ -159,9 +222,13 @@ function setupProviders(lines) {
       delete engines[id];
     }
     if(!engines[id]){
-      engines[id]=id==='esri'?esriEngine(containers[id],view,ui,key,report):kakaoEngine(containers[id],view,ui);
+      engines[id]=id==='esri'?(style?esriRotatingEngine(containers[id],view,ui,style,key,report,value=>{
+        if(active==='esri')showBearing(value);
+      }):esriEngine(containers[id],view,ui,key,report)):kakaoEngine(containers[id],view,ui);
     }else engines[id].show(view);
     active=id;
+    north.hidden=!engines[id].north;
+    if(!north.hidden)showBearing(engines[id].bearing());
     ui.use(engines[id]);
     if(!initialized){
       const locations=setupLocations(ui,lines);
@@ -183,6 +250,24 @@ function setupProviders(lines) {
     const key=typeof config.apiKey==='string'?config.apiKey.trim():'';
     if(!key)throw Error('config');
     return key;
+  }
+  const glCdn='https://cdn.jsdelivr.net/npm/maplibre-gl@5.16.0/dist/';
+  const styleEndpoint='https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/arcgis/imagery';
+  let rotationScript;
+  async function loadEsriRotation(key,signal){
+    if(!rotationScript){
+      rotationScript=loadSkyScript(glCdn+'maplibre-gl.js','5uuCMpJARJvc0qchRj0Pde4DdOKngxlNuLm0fOVAnr3Pa7WpHN9/fnrwZVXomOGe')
+        .catch(err=>{rotationScript=null;throw err;});
+    }
+    const response=fetch(styleEndpoint+'?token='+encodeURIComponent(key),{signal}).then(async result=>{
+      if(!result.ok)throw Error('Esri style');
+      const style=await result.json();
+      if(style.version!==8||!style.sources||!Array.isArray(style.layers))throw Error('Esri style');
+      return style;
+    });
+    const [,style]=await Promise.all([rotationScript,response]);
+    if(!window.maplibregl?.Map)throw Error('MapLibre unavailable');
+    return style;
   }
   async function loadEsri(){
     if(!window.L)await loadSkyScript('vendor/leaflet/leaflet.js');
@@ -348,8 +433,9 @@ function setupProviders(lines) {
   el('plus').onclick=()=>ui.zoom(1);
   el('minus').onclick=()=>ui.zoom(-1);
   new ResizeObserver(()=>{if(!viewer.hidden)engines[active]?.resize();}).observe(el('mapArea'));
-  function openProvider(provider,force=false){
+  function openProvider(provider,force=false,withoutRotation=false){
     if(go.disabled)return;
+    basicMode=withoutRotation;
     configure(provider,force);
     form.requestSubmit(go);
   }
@@ -359,7 +445,7 @@ function setupProviders(lines) {
   form.onsubmit=async event=>{
     event.preventDefault();
     if(go.disabled)return;
-    let key='';
+    let key='',style=null;
     const provider=choice;
     const replace=retry;
     const buttons=form.querySelectorAll('button');
@@ -375,11 +461,25 @@ function setupProviders(lines) {
             await ensureKakao();
           }else{
             key=await configKey('esri',controller.signal);
-            await loadEsri();
+            if(!basicMode){
+              let styleTimer;
+              try{
+                style=await Promise.race([loadEsriRotation(key,controller.signal),new Promise((_,reject)=>{
+                  styleTimer=setTimeout(()=>reject(Error('Esri rotation timeout')),6500);
+                })]);
+              }catch{}finally{clearTimeout(styleTimer);}
+            }
+            if(!style)await loadEsri();
           }
         })(),timeout]);
       }
-      display(provider,key,replace);
+      try{display(provider,key,replace,style);}
+      catch(error){
+        if(provider!=='esri'||!style)throw error;
+        containers.esri.replaceChildren();
+        await loadEsri();
+        display(provider,key,false);
+      }
     }catch{
       // The user can retry or return to the other map, without typing credentials.
       configure(provider,provider==='esri'&&replace);
