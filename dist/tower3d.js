@@ -153,7 +153,7 @@ function buildTower(state,activePair){
   const vShape = !state.stringSides&&state.stringArrangement==='V';
   const length = four ? 4.1 : pole ? 7 : tension ? 11 : 8.6;
   const drop = vShape ? length*.82 : length;
-  const spread = four ? .42 : .62;
+  const spread = state.conductorCount===4?(four ? .54 : .82):(four ? .42 : .62);
   const wires = state.conductorCount===1?[[0,0]]:state.conductorCount===4?sides.flatMap(i=>sides.map(j=>[i*spread,j*spread])):sides.map(i=>[i*spread,0]);
   const wire = ['#395362','#637c8a','#99b1bb'];
   const countFor=(sign,active=true)=>active&&state.stringSides?(state.stringSides[sign>0?'supply':'load']||0):(state.stringCount||0);
@@ -168,24 +168,25 @@ function buildTower(state,activePair){
     if(!state.insulatorType) return;
     const spacing = four ? 1.5 : 2;
     const height = tension ? y : y-drop;
-    const commonCount=Math.max(...sides.map(sign=>countFor(sign,active)));
+    const directional=active&&!!state.stringSides;
+    const splitSuspension=directional&&!tension;
+    const splitDepth=four?1.45:2.2;
+    const commonCount=state.stringCount||0;
     for(const sign of sides){
-      const n=tension?countFor(sign,active):commonCount;
+      const n=tension||splitSuspension?countFor(sign,active):commonCount;
       if(!n)continue;
-      const z = tension ? sign*length : 0;
-      if(tension || sign===1){
+      const z=tension?sign*length:splitSuspension?sign*splitDepth:0;
+      if(tension || splitSuspension || sign===1){
         const clamp = [x,height,z];
         beam([x-spread,height,z],[x+spread,height,z],.55,steel);
         for(let i=0;i<n;i++){
           const offset = (i-(n-1)/2)*spacing;
           const start = tension ? [x,y+offset,0] :
-            [x+(vShape ? (i===0?-1:1)*length*.62 : offset),y,0];
-          const end = tension ? [x,y+offset,z] : [vShape ? x : x+offset,height,0];
+            [x+(vShape ? (i===0?-1:1)*length*.62 : offset),y,z];
+          const end = tension ? [x,y+offset,z] : [vShape ? x : x+offset,height,z];
           string(start,end,four ? 6 : pole ? 9 : tension ? 14 : 11,glass,four ? .57 : .8);
-          if(offset){
-            beam([x,y,0],start,.32,steel);
-            if(!vShape) beam(end,clamp,.32,steel);
-          }
+          if(offset||splitSuspension)beam([x,y,0],start,.32,steel);
+          if(offset&&!vShape)beam(end,clamp,.32,steel);
           for(let j=0;j<=6;j++) points.push(mix(start,end,j/6));
         }
       }
@@ -196,6 +197,9 @@ function buildTower(state,activePair){
         for(const dy of new Set(offsets.map(([,dy])=>dy)))beam([x-spread,spacerY+dy,at],[x+spread,spacerY+dy,at],.33,steel);
         if(offsets.length===4)beam([x,spacerY-spread,at],[x,spacerY+spread,at],.33,steel);
       }
+    }
+    if(splitSuspension&&sides.every(sign=>countFor(sign,active))){
+      for(const [dx,dy] of wires)beam([x+dx,height+dy,-splitDepth],[x+dx,height+dy,splitDepth],.19,wire);
     }
     if(tension&&sides.every(sign=>countFor(sign,active))){
       const sag = length*.77;
