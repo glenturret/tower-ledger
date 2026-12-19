@@ -94,11 +94,12 @@ function setupLocations(map, lines) {
     label.setAttribute('aria-hidden','true');
     pin.append(label);
     pin.title = fullName + ' ' + n + '호';
-    pin.setAttribute('aria-label', fullName + ' ' + n + '호 상세 보기');
+    pin.setAttribute('aria-label', fullName + ' ' + n + '호 선택');
     pin.onclick = event => {
       event.stopPropagation();
       if (phase !== 'idle' || hooks.blockTowerOpen?.()) return;
       select(id,n);
+      if(hooks.previewOnly?.())return;
       parent.postMessage({type:'sky:edit', lineId:id, tower:n}, location.origin);
     };
     const entry={id,key:k,point,node:pin,overlay:null};

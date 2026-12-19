@@ -16,6 +16,15 @@ function createSkyMap() {
     },
     clearTrailRendering(){trailHandle?.();trailHandle=null;},
     trail(groups){trailGroups=groups;drawTrail();},
+    fitTrail(points){
+      if(!points.length||!engine)return;
+      const bounds=points.reduce((b,p)=>({
+        south:Math.min(b.south,p.lat),north:Math.max(b.north,p.lat),
+        west:Math.min(b.west,p.lng),east:Math.max(b.east,p.lng)
+      }),{south:90,north:-90,west:180,east:-180});
+      engine.resize();
+      engine.fitTrail(bounds);
+    },
     getLevel: () => engine.level(),
     setCenter: point => engine.centerOn(point),
     zoom: delta => engine.zoom(delta),
@@ -57,6 +66,10 @@ function kakaoEngine(container, view, ui) {
       const paths=groups.flatMap(g=>g.paths.map(path=>({path,color:g.color})));
       const layers=[...paths.map(p=>create(p.path,'#fff',8)),...paths.map(p=>create(p.path,p.color,5))];
       return ()=>layers.forEach(layer=>layer.setMap(null));
+    },
+    fitTrail({south,north,west,east}){
+      map.setBounds(new api.LatLngBounds(coord({lat:south,lng:west}),coord({lat:north,lng:east})),30,90,30,28);
+      if(map.getLevel()<2)map.setLevel(2);
     },
     centerOn: p => map.setCenter(coord(p)),
     zoom: delta => map.setLevel(map.getLevel()-delta),
@@ -110,6 +123,8 @@ function esriEngine(container,view,ui,key,report) {
     level:()=>19-map.getZoom(),
     center:()=>map.getCenter(),
     drawTrail:groups=>leafletTrail(map,groups),
+    fitTrail:({south,north,west,east})=>map.fitBounds([[south,west],[north,east]],
+      {paddingTopLeft:[28,30],paddingBottomRight:[90,28],maxZoom:17,animate:false}),
     centerOn:p=>map.panTo(p,{animate:false}),
     zoom:delta=>map.setZoom(map.getZoom()+delta),
     resize,
@@ -153,6 +168,8 @@ function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
     level:()=>19-map.getZoom(),
     center:()=>map.getCenter(),
     drawTrail:groups=>leafletTrail(map,groups),
+    fitTrail:({south,north,west,east})=>map.fitBounds([[south,west],[north,east]],
+      {paddingTopLeft:[28,30],paddingBottomRight:[90,28],maxZoom:17,animate:false}),
     centerOn:p=>map.panTo(p,{animate:false}),
     zoom:delta=>map.setZoom(map.getZoom()+delta),
     show({center,level}){resize();map.setView(center,19-level,{animate:false});},
@@ -224,6 +241,8 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
       }})));
       return ()=>{if(!disposed)set([]);};
     },
+    fitTrail:({south,north,west,east})=>map.fitBounds([[west,south],[east,north]],
+      {padding:{left:28,top:30,right:90,bottom:28},maxZoom:16,bearing:map.getBearing(),duration:0}),
     centerOn:p=>map.jumpTo({center:lngLat(p)}),
     zoom:delta=>map.zoomTo(map.getZoom()+delta,{duration:160}),
     resize:()=>map.resize(),
@@ -331,6 +350,7 @@ function setupProviders(lines) {
         else startLiveLocation();
       });
       locations.onSelect=trails.select;
+      locations.previewOnly=trails.isBrowsing;
       locations.blockTowerOpen=()=>trails.isBusy();
       if(window.frameElement)window.frameElement.hasUnsavedTrail=trails.isBusy;
       setupSearch(ui,locations,ensureKakao);
@@ -409,7 +429,7 @@ function setupProviders(lines) {
   const locate=el('myLocation'), locationStatus=el('locationStatus');
   let locationMarker, locationMessageTimer, autoMoveCancelled=false;
   const cancelAutoMove=()=>{autoMoveCancelled=true;};
-  for(const id of ['map','esriMap','plus','minus','found','pick']){
+  for(const id of ['map','esriMap','plus','minus','found','pick','trailMapBar','trailBox']){
     for(const event of ['pointerdown','wheel','click','keydown']){
       el(id).addEventListener(event,cancelAutoMove,{capture:true,passive:true});
     }

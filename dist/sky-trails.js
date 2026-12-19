@@ -76,10 +76,13 @@ function setupTrails(map,lines,locations,startGps){
   const box=el('trailBox'), line=el('trailLine'), number=el('trailNumber'), note=el('trailStatus');
   const start=el('trailStart'), stop=el('trailStop'), save=el('trailSave'), cancel=el('trailCancel');
   const chooseGpx=el('trailImport'), gpxFile=el('trailGpxFile');
+  const mode=el('trailMode'), card=el('trailCard'), fit=el('trailFit'), entrance=el('trailEntrance');
+  const details=el('trailDetails'), add=el('trailAdd');
   const selected=()=>lines.find(l=>l.id===line.value);
   const key=()=>JSON.stringify([line.value,Number(number.value)]);
   let state='idle', points=[], started=0, lastGood=0, gap=false, timer, distance=0, savedDistance=0;
   let cached=[], readEpoch=0, loading=false, readFailed=false, database;
+  let browse=false, endpoints=[];
   const limit=6000;
   const meters=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
   const gaps=()=>points.filter(p=>p.gap).length;
@@ -122,16 +125,79 @@ function setupTrails(map,lines,locations,startGps){
     loading=false;
     showSaved();
     const point=cached[0]||locations.point(id,n);
-    if(center&&point)map.setCenter(point);
+    if(center&&visible()){
+      if(browse&&savedDistance)fitRoute();
+      else if(point)map.setCenter(point);
+    }
+  }
+  function visible(){return !!line.value&&locations.isVisible(line.value);}
+  function routeEnds(){
+    const first=cached.findIndex((p,i)=>i<cached.length-1&&!cached[i+1].gap&&skyTrailMeters(p,cached[i+1])>0);
+    let last=cached.length-1;
+    while(last>0&&(cached[last].gap||!skyTrailMeters(cached[last-1],cached[last])))last--;
+    return first<0?[]:[cached[first],cached[last]];
+  }
+  function fitRoute(){
+    if(!browse||state!=='idle'||!visible()||!savedDistance)return;
+    const route=skyTrailGraphic(cached);
+    map.fitTrail(route.groups.flatMap(g=>g.paths.flat()));
   }
   function draw(){
     const graphic=skyTrailGraphic(state==='idle'?cached:points);
     if(state==='idle')savedDistance=graphic.distance;
     else distance=graphic.distance;
-    map.trail(graphic.groups);
+    map.trail(state!=='idle'||(visible()&&(browse||box.open))?graphic.groups:[]);
+    endpoints.forEach(marker=>marker.setMap(null));endpoints=[];
+    if(state==='idle'&&browse&&visible()&&savedDistance){
+      endpoints=routeEnds().map((point,i)=>{
+        const badge=document.createElement('span');
+        badge.className='trail-endpoint'+(i?' finish':'');
+        badge.textContent=i?'기록 끝':'입구';
+        return map.overlay(point,badge,3);
+      });
+    }
   }
+  function showCard(){
+    mode.setAttribute('aria-pressed',String(browse));
+    card.hidden=!browse||state!=='idle';
+    if(card.hidden)return;
+    const l=selected(), n=Number(number.value);
+    el('trailCardName').textContent=l&&n?l.name+' · '+n+'호':'철탑별 진입로';
+    const showRoute=!!(n&&visible()&&savedDistance&&!loading&&!readFailed);
+    fit.hidden=entrance.hidden=!showRoute;
+    details.hidden=!n;
+    add.hidden=!n||!visible()||loading||readFailed||!!savedDistance;
+    el('trailCardStatus').textContent=!n?'지도에서 철탑 점을 누르세요. 위치가 없으면 순시로 기록에서 선로·호수를 고를 수 있어요.':
+      !visible()?'이 선로가 지도에서 꺼져 있어요. 선로 표시에서 다시 켜 주세요.':
+      loading?'진입로 확인 중…':readFailed?'저장된 경로를 읽지 못했어요.':
+      savedDistance?'저장된 진입로 '+meters(savedDistance):'저장된 진입로가 없어요. GPS 기록이나 GPX로 등록할 수 있어요.';
+  }
+  mode.onclick=()=>{
+    if(state!=='idle')return;
+    browse=!browse;draw();showCard();
+    if(browse)fitRoute();
+  };
+  fit.onclick=fitRoute;
+  entrance.onclick=()=>{
+    if(!visible()||!savedDistance)return;
+    const [entry]=routeEnds();
+    if(entry){
+      map.setCenter(entry);
+      const level=map.getLevel();
+      if(level>3)map.zoom(level-3);
+    }
+  };
+  add.onclick=()=>{box.open=true;line.focus();};
+  details.onclick=()=>{
+    if(state==='idle'&&selected()&&number.value)
+      parent.postMessage({type:'sky:edit',lineId:line.value,tower:Number(number.value)},location.origin);
+  };
+  box.addEventListener('toggle',()=>{if(state==='idle')draw();});
+  document.addEventListener('ledger:line-visibility',()=>{if(state==='idle'){draw();showCard();}});
   function controls(){
     const idle=state==='idle';
+    mode.disabled=!idle;
+    showCard();
     start.hidden=!idle;
     start.disabled=!number.value||loading||readFailed;
     chooseGpx.hidden=!idle;
@@ -251,10 +317,11 @@ function setupTrails(map,lines,locations,startGps){
   window.addEventListener('pagehide',interrupt);
   return {
     isBusy:()=>state!=='idle',
+    isBrowsing:()=>browse,
     select(id,n){
       if(state!=='idle'||!lines.some(l=>l.id===id&&n>=l.first&&n<=l.last))return;
       line.value=id; line.onchange();
-      number.value=String(n); void loadSelected();
+      number.value=String(n); void loadSelected(browse);
     },
     signal,
     receive(fix){

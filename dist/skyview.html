@@ -89,6 +89,17 @@ aside{justify-items:end}
 #trailCancel{background:#e4eee9;color:#163e34}
 #trailStatus{margin:4px 0;font-size:13px}
 #trailLegend{height:4px;margin:0 0 4px;border-radius:9px;background:linear-gradient(90deg,#eb3343,#ff8222,#eab308,#17a856,#12a8cf,#396af2,#8b43dc)}
+#trailMapBar{margin-top:6px;display:grid;gap:5px}
+#trailMode{margin:0;width:auto;justify-self:start;padding:5px 12px;font-size:14px;background:#dce9e4;color:#21473d;min-height:44px}
+#trailMode[aria-pressed=true]{background:#135747;color:white}
+#trailCard{padding:7px 9px;background:#fff;border:1px solid #bad3ca;border-radius:9px}
+#trailCardName{display:block;line-height:1.3;font-size:14px}
+#trailCardStatus{margin:2px 0 4px;font-size:13px}
+#trailCardActions{display:flex;gap:4px;flex-wrap:wrap}
+#trailCardActions button{width:auto;min-height:44px;margin:0;padding:4px 9px;font-size:13px;background:#e2efe9;color:#164639}
+.trail-endpoint{display:inline-flex;align-items:center;justify-content:center;position:relative;left:50%;top:50%;transform:translate(-50%,-125%);background:#952930;color:#fff;border:2px solid #fff;border-radius:6px;padding:2px 5px;white-space:nowrap;font:bold 11px system-ui,sans-serif;box-shadow:0 1px 5px #0008;pointer-events:none}
+.trail-endpoint.finish{background:#663a99}
+#esriMap .sky-native-marker .trail-endpoint{left:0;top:0;transform:translateY(-80%)}
 </style>
 </head>
 <body>
@@ -131,6 +142,19 @@ aside{justify-items:end}
       <button id="applyCoords" type="button" hidden>좌표 복원 적용</button>
     </details>
   </div>
+  <div id="trailMapBar">
+    <button type="button" id="trailMode" aria-pressed="false" aria-controls="trailCard">진입로 보기</button>
+    <section id="trailCard" hidden aria-label="선택한 철탑 진입로">
+      <strong id="trailCardName"></strong>
+      <p id="trailCardStatus" role="status"></p>
+      <div id="trailCardActions">
+        <button type="button" id="trailFit" hidden>경로 전체</button>
+        <button type="button" id="trailEntrance" hidden>입구로 이동</button>
+        <button type="button" id="trailDetails" hidden>철탑 상세</button>
+        <button type="button" id="trailAdd" hidden>진입로 등록</button>
+      </div>
+    </section>
+  </div>
   <details id="trailBox">
     <summary id="trailSummary">순시로 기록</summary>
     <div id="trailControls">
@@ -168,11 +192,11 @@ aside{justify-items:end}
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><button id="mapNorth" type="button" hidden title="북쪽 위로 돌리기"><span id="mapNorthArrow" aria-hidden="true">▲</span>북쪽</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
 </div>
-<script src="model.js?v=119"></script>
+<script src="model.js?v=121"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=119"></script>
-<script src="sky-trails.js?v=119"></script>
-<script src="sky-providers.js?v=119"></script>
+<script src="sky-locations.js?v=121"></script>
+<script src="sky-trails.js?v=121"></script>
+<script src="sky-providers.js?v=121"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({
