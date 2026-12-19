@@ -256,3 +256,12 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .sky-tower #linesBack{margin-top:5px}
 
 #towerBasics { margin: 8px 0 14px; }
+
+/* Field shortcuts leave existing tabs, photo tools, and record forms in place. */
+.towerFieldTools{display:grid;gap:7px;margin:8px 0 12px;padding:8px;border:1px solid #d6e4dc;border-radius:12px;background:#edf3ef}
+.towerNeighbors,.towerQuickActions{display:grid;align-items:center;gap:6px}
+.towerNeighbors{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.towerQuickActions{grid-template-columns:repeat(4,minmax(0,1fr))}
+.towerFieldTools button{min-width:0;min-height:44px;padding:5px 3px;font-size:13px;border-radius:8px}
+.towerFieldTools button:disabled{cursor:default}
+#towerNavNumber{min-width:4em;text-align:center;font-size:14px;font-weight:700}

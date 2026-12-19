@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=128,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=129,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -134,6 +134,36 @@ $('towerShortcuts').onclick=e=>{
   }
   if(target)$(target==='mainScene'?'equipmentHeading':target).scrollIntoView({block:'start'});
 };
+function renderTowerFieldTools(){
+  const start=line().start??1,end=line().end??line().count;
+  const previous=$('prevTower'),next=$('nextTowerBtn');
+  previous.disabled=tower<=start;
+  next.disabled=tower>=end;
+  previous.textContent=previous.disabled?'이전 없음':'‹ '+(tower-1)+'호';
+  next.textContent=next.disabled?'다음 없음':(tower+1)+'호 ›';
+  previous.setAttribute('aria-label',previous.disabled?'이전 철탑 없음':'이전 철탑 '+(tower-1)+'호');
+  next.setAttribute('aria-label',next.disabled?'다음 철탑 없음':'다음 철탑 '+(tower+1)+'호');
+  $('towerNavNumber').textContent=tower+'호';
+}
+async function moveToNeighbor(delta){
+  const number=tower+delta;
+  if(current!=='towerView'||number<(line().start??1)||number>(line().end??line().count))return;
+  if(skyEditor){
+    if(pendingNotes.size)return toast('메모 저장을 마친 뒤 이동해주세요.');
+    if([...noteDrafts.values()].some(value=>value.trim())&&
+        !await ask('저장하지 않고 이동','이 창에 입력한 저장 전 메모가 사라집니다. 철탑을 이동할까요?','이동'))return;
+    parent.postMessage({type:'sky:tower',lineId,tower:number},location.origin);
+    return;
+  }
+  openTower(number,{keepEquipmentMode:true});
+}
+$('prevTower').onclick=()=>void moveToNeighbor(-1);
+$('nextTowerBtn').onclick=()=>void moveToNeighbor(1);
+$('towerFieldTools').onclick=e=>{
+  const name=e.target.closest('button[data-quick-part]')?.dataset.quickPart;
+  if(name)openEditor(name);
+};
+$('quickPhotoFinder').onclick=openPhotoFinder;
 // Retain legacy GPS records for backup round trips only.
 const isLedgerRecord=record=>record.part!=='진입로';
 function render(){
@@ -157,7 +187,7 @@ function render(){
   return;
  }
  if(current==='towerView'){
-  renderTowerNotes();
+  renderTowerNotes();renderTowerFieldTools();
   $('towerLine').textContent=line().name;$('towerTitle').textContent=tower+'호 철탑';
   const state=towerSceneState();mainScene.update(state);if($('detailScene').open)detailedScene.update(state);renderPhotoPins();renderSceneSummary(state);
   const photoCount=scopedRecords().filter(record=>record.lineId===lineId&&record.tower===tower).reduce((total,record)=>total+record.photos.length,0);$('openPhotoFinder').textContent='사진 찾기'+(photoCount?' · '+photoCount+'장':'');
@@ -799,7 +829,7 @@ function renderNumberPlatePhotos(){
   $('numberPlateStatus').textContent=plate?.photos.length?'저장된 사진 '+plate.photos.length+'장':'번호찰 사진을 첨부해주세요.';
 }
 
-function openTower(number){
+function openTower(number,{keepEquipmentMode=false}={}){
   if(skyEditor&&current==='listView'){
     if(number===tower){history.back();return;}
     parent.postMessage({type:'sky:tower',lineId,tower:number},location.origin);
@@ -807,7 +837,7 @@ function openTower(number){
   }
   if(!Number.isInteger(number)||number<(line().start??1)||number>(line().end??line().count))return;
   tower=number;
-  $('modelPanel').hidden=false;
+  if(!keepEquipmentMode)$('modelPanel').hidden=false;
   mainScene.reset();
   show('towerView');
   autoReadExistingPlate();
@@ -1143,7 +1173,7 @@ function setupSkyTower(){
   bar.firstElementChild.textContent=selected.name+' '+tower+'호';
   $('back').textContent='← 위성지도';
   bar.prepend($('back'));
-  $('towerView').prepend(bar,$('towerBasics'),$('equipmentHeading'),$('modelPanel'),$('listPanel'));
+  $('towerView').prepend(bar,$('towerBasics'),$('towerFieldTools'),$('equipmentHeading'),$('modelPanel'),$('listPanel'));
   $('linesBack').textContent='← '+tower+'호 철탑 3D';
   history.scrollRestoration='manual';
   history.replaceState({screen:'map'},'');
