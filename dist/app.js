@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=127,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=128,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -75,29 +75,25 @@ function noteSection(scope,part){
 }
 const renderTowerNotes=noteSection('tower','특이사항');
 const renderLineNotes=noteSection('line','선로 특이사항');
-function renderLineVines(){
+function renderLineVegetation(){
   const latestLand=new Map();
   for(const r of records){
     if(r.part!=='부지'||r.lineId!==lineId)continue;
     const previous=latestLand.get(r.tower);
-    if(!previous||Date.parse(r.createdAt)>Date.parse(previous.createdAt))latestLand.set(r.tower,r);
+    if(!previous||Date.parse(r.createdAt)>=Date.parse(previous.createdAt))latestLand.set(r.tower,r);
   }
-  const towers=[...latestLand.values()].filter(r=>r.status!=='초기화'&&r.land.includes('칡넝쿨')).sort((a,b)=>a.tower-b.tower);
-  const list=$('lineVineList');
-  $('lineVineTitle').textContent='칡넝쿨 모아보기 · '+towers.length+'기';
-  if(!towers.length){
-    list.textContent='부지에 칡넝쿨을 체크한 철탑이 없습니다.';
-    return;
+  for(const [key,tag] of [['Vine','칡넝쿨'],['Bamboo','대나무']]){
+    const towers=[...latestLand.values()].filter(r=>r.status!=='초기화'&&r.land.some(v=>v===tag||(tag==='칡넝쿨'&&v==='칡밭'))).sort((a,b)=>a.tower-b.tower);
+    const list=$('line'+key+'List');
+    $('line'+key+'Title').textContent=tag+' 모아보기 · '+towers.length+'기';
+    if(!towers.length){list.textContent='부지에 '+tag+'을 체크한 철탑이 없습니다.';continue;}
+    const grid=document.createElement('div');grid.className='towergrid';
+    for(const r of towers){
+      const button=document.createElement('button');button.type='button';
+      button.textContent=r.tower+'호';button.onclick=()=>openTower(r.tower);grid.append(button);
+    }
+    list.replaceChildren(grid);
   }
-  const grid=document.createElement('div');
-  grid.className='towergrid';
-  for(const r of towers){
-    const button=document.createElement('button');
-    button.textContent=r.tower+'호';
-    button.onclick=()=>openTower(r.tower);
-    grid.append(button);
-  }
-  list.replaceChildren(grid);
 }
 function renderSceneSummary(s){
   const fields=[
@@ -153,7 +149,7 @@ function render(){
   return;
  }
  if(current==='listView'){
-  renderVoltage();renderLineNotes();renderLineVines();
+  renderVoltage();renderLineNotes();renderLineVegetation();
   const recorded=new Set(records.filter(r=>isLedgerRecord(r)&&r.lineId===lineId&&r.tower!==undefined).map(r=>r.tower)),fragment=document.createDocumentFragment();
   $('leftCircuit').value=circuitLayouts[lineId]||'';$('rightCircuit').textContent=oppositeCircuit($('leftCircuit').value);$('circuitLayoutSummary').textContent=layoutLabel();$('lineTitle').textContent=line().name;$('towerCount').textContent=line().count;$('recorded').textContent=recorded.size;
   for(let n=line().start??1;n<=(line().end??line().count);n++){const done=recorded.has(n),b=document.createElement('button');b.className='towercell'+(done?' done':'');b.dataset.number=n;const title=document.createElement('span');title.textContent=n+'호';const small=document.createElement('small');small.textContent=done?'● 기록 있음':'○ 기록 없음';b.append(title,small);b.onclick=()=>openTower(n);fragment.append(b);}
@@ -294,7 +290,7 @@ $('recordForm').addEventListener('click',event=>{
   if(checked){input.checked=false;input.dispatchEvent(new Event('input',{bubbles:true}));}
 });
 $('closeEditor').onclick=closeEditor;$('editor').addEventListener('cancel',e=>{e.preventDefault();void closeEditor();});$('recordForm').oninput=e=>{resetPending=false;restoreRequiredFields();$('resetStatus').textContent='';dirty=true;preview();};
-$('recordForm').onsubmit=async e=>{e.preventDefault();if(processing)return toast('사진을 처리하는 중입니다. 잠시만 기다려주세요.');if(saving)return;if(resetPending)return saveResetRecord();const choice=$('choiceInput').value,balls=readBallInput(),ballCount=balls.ballCount;if(part==='항공구'&&ballCount!==undefined&&(!Number.isInteger(ballCount)||ballCount<0||ballCount>100))return toast('항공구 총수는 0~100개로 입력해주세요.');if(part==='항공구'&&balls.ballCircuits&&!M.validBallCircuits(balls.ballCircuits,ballCount))return toast('각 회선의 개수와 색상을 확인해주세요.');if(!['애자련','항공등','피뢰기'].includes(part)&&!M.checklistFields[part]&&M.CHOICES[part]&&!M.CHOICES[part].includes(choice))return toast('항목을 선택해주세요.');const insulator=readInsulator(),groundWires=selected('groundCount')?readGround():undefined;if(part==='애자련'&&!M.validStrings(insulator))return toast('애자련 형태와 배치를 확인해주세요.');if(part==='가공지선'&&groundWires&&!M.validGround(groundWires))return toast('가공지선 조수와 종류를 선택해주세요.');if(part==='철탑 기본정보'&&!readTower().towerType&&!readTower().towerHeight&&!readTower().towerCircuitCount&&!readTower().towerPaintColor&&readTower().spacerCount===undefined)return toast('철탑 기본정보를 한 항목 이상 입력해주세요.');if(part==='철탑 기본정보'){const {pairedLines}=readTower();if(pairedLines?.upper&&pairedLines.upper===pairedLines.lower)return toast('상부와 하부에 서로 다른 선로명을 입력해주세요.');}const dates=part==='애자련'?readInsulatorDates():{};if(dates.insulatorDates&&!M.validInsulatorDates(dates.insulatorDates))return toast('전원측·부하측 각각 연도를 먼저 입력하고 월을 선택해주세요.');if(dates.insulatorMakers&&!M.validInsulatorKinds(dates.insulatorMakers))return toast('애자 제조사는 60자 이내로 입력해주세요.');const lampUnits=readLamps(),insulatorDiscs=Number($('insulatorDiscs').value)||undefined;if(part==='철탑 기본정보'&&optionalCount('spacerCount')!==undefined&&!Number.isSafeInteger(optionalCount('spacerCount')))return toast('스페이서 개수를 정수로 입력해주세요.');const record={id:crypto.randomUUID(),lineId,tower,part,...(M.sharedPart(part)?{}:{circuit}),...(part==='추락방지장치'?{fallProtectionPositions:readPartChecklist('fallPositions')}:{}),status:'등록',note:$('noteInput').value.trim(),land:part==='부지'?[...$('landOptions').querySelectorAll('input:checked')].map(x=>x.value):[],photos:[...photos],photoPositions:[...photoPositions],photoAppliedAt:[...photoAppliedAt],createdAt:new Date().toISOString(),...(part==='항공구'?balls:part==='항공등'?{lampUnits}:part==='애자련'?{...insulator,...dates,insulatorDiscs,arcFittings:latest('애자련')?.arcFittings,...supportCounts()}:part==='S.B 댐퍼'?readDamperCounts():M.checklistFields[part]?{[M.checklistFields[part]]:readPartChecklist()}:part==='피뢰기'?readArrester():part==='가공지선'?{groundWires,...readGroundCounts(),opgwBoxInstalled:$('opgwBoxInstalled').checked}:part==='철탑 기본정보'?readTower():{})};const arrester=arresterRecordForSave(record);if(!await confirmSave(line().name+(M.sharedPart(part)?'':' #'+circuit)+' / '+tower+'호 / '+equipmentName(part)+' / '+M.label(record,circuitLayouts[record?.lineId])+(arrester?' / 피뢰기 '+M.label(arrester):'')))return;saving=true;$('saveRecord').disabled=true;try{await transaction('records','readwrite',tx=>{const store=tx.objectStore('records');store.add(record);if(arrester)store.add(arrester);});const newPlatePhoto=record.part==="철탑 번호찰"?record.photos.filter(src=>!latest("철탑 번호찰")?.photos.includes(src)).at(-1):undefined;records.push(record);if(arrester)records.push(arrester);dirty=false;$('editor').close();render();toast('관리대장에 저장했습니다.');if(newPlatePhoto)void readPlatePhoto(newPlatePhoto,{autoSave:true});navigator.storage?.persist?.().catch(()=>{});}catch(err){toast('저장하지 못했습니다. 저장 공간을 확인해주세요.');}finally{saving=false;$('saveRecord').disabled=false;}};
+$('recordForm').onsubmit=async e=>{e.preventDefault();if(processing)return toast('사진을 처리하는 중입니다. 잠시만 기다려주세요.');if(saving)return;if(resetPending)return saveResetRecord();const choice=$('choiceInput').value,balls=readBallInput(),ballCount=balls.ballCount;if(part==='항공구'&&ballCount!==undefined&&(!Number.isInteger(ballCount)||ballCount<0||ballCount>100))return toast('항공구 총수는 0~100개로 입력해주세요.');if(part==='항공구'&&balls.ballCircuits&&!M.validBallCircuits(balls.ballCircuits,ballCount))return toast('각 회선의 개수와 색상을 확인해주세요.');if(!['애자련','항공등','피뢰기'].includes(part)&&!M.checklistFields[part]&&M.CHOICES[part]&&!M.CHOICES[part].includes(choice))return toast('항목을 선택해주세요.');const insulator=readInsulator(),groundWires=selected('groundCount')?readGround():undefined;if(part==='애자련'&&!M.validStrings(insulator))return toast('애자련 형태와 배치를 확인해주세요.');if(part==='가공지선'&&groundWires&&!M.validGround(groundWires))return toast('가공지선 조수와 종류를 선택해주세요.');if(part==='철탑 기본정보'&&!readTower().towerType&&!readTower().towerHeight&&!readTower().towerCircuitCount&&!readTower().towerPaintColor&&readTower().spacerCount===undefined)return toast('철탑 기본정보를 한 항목 이상 입력해주세요.');if(part==='철탑 기본정보'){const {pairedLines}=readTower();if(pairedLines?.upper&&pairedLines.upper===pairedLines.lower)return toast('상부와 하부에 서로 다른 선로명을 입력해주세요.');}const dates=part==='애자련'?readInsulatorDates():{};if(dates.insulatorDates&&!M.validInsulatorDates(dates.insulatorDates))return toast('애자 연월은 2020.5 또는 2020 형식으로 입력해주세요. 월은 1~12입니다.');if(dates.insulatorMakers&&!M.validInsulatorKinds(dates.insulatorMakers))return toast('애자 제조사는 60자 이내로 입력해주세요.');const lampUnits=readLamps(),insulatorDiscs=Number($('insulatorDiscs').value)||undefined;if(part==='철탑 기본정보'&&optionalCount('spacerCount')!==undefined&&!Number.isSafeInteger(optionalCount('spacerCount')))return toast('스페이서 개수를 정수로 입력해주세요.');const record={id:crypto.randomUUID(),lineId,tower,part,...(M.sharedPart(part)?{}:{circuit}),...(part==='추락방지장치'?{fallProtectionPositions:readPartChecklist('fallPositions')}:{}),status:'등록',note:$('noteInput').value.trim(),land:part==='부지'?[...$('landOptions').querySelectorAll('input:checked')].map(x=>x.value):[],photos:[...photos],photoPositions:[...photoPositions],photoAppliedAt:[...photoAppliedAt],createdAt:new Date().toISOString(),...(part==='항공구'?balls:part==='항공등'?{lampUnits}:part==='애자련'?{...insulator,...dates,insulatorDiscs,arcFittings:latest('애자련')?.arcFittings,...supportCounts()}:part==='S.B 댐퍼'?readDamperCounts():M.checklistFields[part]?{[M.checklistFields[part]]:readPartChecklist()}:part==='피뢰기'?readArrester():part==='가공지선'?{groundWires,...readGroundCounts(),opgwBoxInstalled:$('opgwBoxInstalled').checked}:part==='철탑 기본정보'?readTower():{})};const arrester=arresterRecordForSave(record);if(!await confirmSave(line().name+(M.sharedPart(part)?'':' #'+circuit)+' / '+tower+'호 / '+equipmentName(part)+' / '+M.label(record,circuitLayouts[record?.lineId])+(arrester?' / 피뢰기 '+M.label(arrester):'')))return;saving=true;$('saveRecord').disabled=true;try{await transaction('records','readwrite',tx=>{const store=tx.objectStore('records');store.add(record);if(arrester)store.add(arrester);});const newPlatePhoto=record.part==="철탑 번호찰"?record.photos.filter(src=>!latest("철탑 번호찰")?.photos.includes(src)).at(-1):undefined;records.push(record);if(arrester)records.push(arrester);dirty=false;$('editor').close();render();toast('관리대장에 저장했습니다.');if(newPlatePhoto)void readPlatePhoto(newPlatePhoto,{autoSave:true});navigator.storage?.persist?.().catch(()=>{});}catch(err){toast('저장하지 못했습니다. 저장 공간을 확인해주세요.');}finally{saving=false;$('saveRecord').disabled=false;}};
 $('back').onclick=()=>show('listView');$('linesBack').onclick=()=>show('linesView');$('search').oninput=filterTowerGrid;$('settingsBtn').onclick=()=>{if(current!=='settingsView')previous=current;show('settingsView');};$('settingsBack').onclick=()=>show(previous);
 $('appVersion').textContent='v'+APP_VERSION;
 $('versionLines').textContent='선로 '+M.LINES.length+'개 · 철탑 '+M.LINES.reduce((total,l)=>total+(l.total??l.count),0)+'기';
@@ -406,11 +402,11 @@ function fillInsulatorDates(part,record){
   const enabled=part==='애자련';
   for(const [side,id] of insulatorDateFields){
     const saved=enabled?record?.insulatorDates?.[side]:undefined;
-    const year=$('insulator'+id+'Year'),month=$('insulator'+id+'Month');
+    const date=$('insulator'+id+'YearMonth');
     const maker=$('insulator'+id+'Maker');
-    year.disabled=month.disabled=maker.disabled=!enabled;
+    date.disabled=maker.disabled=!enabled;
     maker.value=enabled?record?.insulatorMakers?.[side]??'':'';
-    year.value=saved?.year??'';month.value=saved?.month??'';
+    date.value=saved?.year?String(saved.year)+(saved.month?'.'+saved.month:''):'';
   }
   const legacy=$('insulatorLegacyYear');
   legacy.hidden=!enabled||!record?.insulatorYear;
@@ -419,10 +415,10 @@ function fillInsulatorDates(part,record){
 function readInsulatorDates(){
   const rows={},makers={};
   for(const [side,id] of insulatorDateFields){
-    const year=$('insulator'+id+'Year').value,month=$('insulator'+id+'Month').value;
+    const date=$('insulator'+id+'YearMonth').value.trim();
     const maker=$('insulator'+id+'Maker').value.trim();
     if(maker)makers[side]=maker;
-    if(year||month)rows[side]={year:year?Number(year):undefined,...(month?{month:Number(month)}:{})};
+    if(date)rows[side]=M.parseInsulatorYearMonth(date)??{};
   }
   return {insulatorYear:latest('애자련')?.insulatorYear,insulatorDates:Object.keys(rows).length?rows:undefined,insulatorKinds:insulatorDraftCleared?undefined:latest('애자련')?.insulatorKinds,insulatorMakers:Object.keys(makers).length?makers:undefined};
 }
@@ -532,13 +528,13 @@ $('listMode').onclick=()=>setEquipmentMode(true);
 
 function renderParts(){
   setEquipmentMode($('modelPanel').hidden);
-  $('modelBasics').replaceChildren(...['철탑 기본정보','지형'].map(name=>equipmentButton(name,latest(name),true)));
+  $('towerBasics').replaceChildren(equipmentCard('철탑 기본정보',latest('철탑 기본정보')));
+  $('modelBasics').replaceChildren(equipmentButton('지형',latest('지형'),true));
 }
 function renderEquipmentList(){
   const list=$('partList');
   list.replaceChildren();
   const groups=[
-    ['기본정보',['철탑 기본정보']],
     ['설비',['기초','표시찰','가공지선','애자련','피뢰기','S.B 댐퍼','항공구','항공등','추락방지장치']],
     ['주변 환경',['지형','부지']]
   ];
@@ -669,7 +665,8 @@ function renderArresterEditor(name){
   $('arresterSection').hidden=!visible;
   const record=latest('피뢰기'),insulator=latest('애자련');
   for(const {id} of M.ARRESTER_SIDES){
-    $(id).value=visible?M.protectionSide(record,id):'';
+    const saved=M.protectionSide(record,id);
+    $(id).value=visible&&saved!=='unknown'?saved:'';
     $(id).disabled=!visible;
   }
   for(const n of [1,2]){
@@ -1146,7 +1143,7 @@ function setupSkyTower(){
   bar.firstElementChild.textContent=selected.name+' '+tower+'호';
   $('back').textContent='← 위성지도';
   bar.prepend($('back'));
-  $('towerView').prepend(bar,$('equipmentHeading'),$('modelPanel'),$('listPanel'));
+  $('towerView').prepend(bar,$('towerBasics'),$('equipmentHeading'),$('modelPanel'),$('listPanel'));
   $('linesBack').textContent='← '+tower+'호 철탑 3D';
   history.scrollRestoration='manual';
   history.replaceState({screen:'map'},'');

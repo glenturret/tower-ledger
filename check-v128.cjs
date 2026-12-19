@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),M=require('./dist/model.js');
+assert.deepEqual(M.parseInsulatorYearMonth('2020.5'),{year:2020,month:5});
+assert.deepEqual(M.parseInsulatorYearMonth('2020.05'),{year:2020,month:5});
+assert.deepEqual(M.parseInsulatorYearMonth('2020'),{year:2020});
+for(const invalid of ['2020.13','2020.0','2020.','202.5','2020.5.2','1899.3'])assert.equal(M.parseInsulatorYearMonth(invalid),undefined);
+const base={part:'피뢰기',lineId:M.LINES[0].id,tower:1,status:'등록',arresterCircuits:[],arresterSides:[],note:'',land:[],photos:[],createdAt:'2026-12-19T00:00:00Z'};
+const rows=['unknown','none','arc'].map(v=>({...base,id:v,protectionSides:{arrester1Supply:v}}));
+assert.deepEqual(M.validate({format:'tower-ledger',version:5,records:rows}),rows);
+assert.match(M.protectionSideLabel(rows[0],1),/전원측 미확인/);
+assert.match(M.protectionSideLabel(rows[1],1),/전원측 미취부/);
+console.log('PASS year/month validation, distinct unknown/not mounted, and legacy backup');

@@ -254,3 +254,5 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .sky-tower #mainScene .pinButton{justify-self:start;padding:0 4px}
 .sky-tower #mainScene .pinButton:nth-child(even){justify-self:end}
 .sky-tower #linesBack{margin-top:5px}
+
+#towerBasics { margin: 8px 0 14px; }
