@@ -49,6 +49,12 @@ button:disabled{opacity:.65}#msg{color:#943c17}
 #found:empty{display:none}
 #found>*{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;min-height:44px;padding:9px 12px;margin:0;background:white;border-radius:10px;box-shadow:0 2px 9px #132b2433;color:#354e48;font-size:14px}
 #found button{color:#105f4e}
+#found .placeSelected{border:1px solid #7ba3b3;background:#effaff}
+.placeHit{pointer-events:none;display:flex;align-items:center;gap:5px;white-space:nowrap;transform:translate(-2px,-5px)}
+.placeHit::before{content:'';flex:none;width:13px;height:13px;border:2px solid white;border-radius:50%;background:#1776ab;box-shadow:0 1px 5px #152b43}
+.placeHit span{max-width:min(210px,55vw);overflow:hidden;text-overflow:ellipsis;padding:4px 7px;border:1px solid #336683;border-radius:6px;font-size:13px;font-weight:700;background:#fff;color:#134463;box-shadow:0 1px 5px #152b43}
+.sky-native-marker .placeHit{transform:translate(calc(50% - 7px),0)}
+
 aside{position:absolute;z-index:10;top:12px;right:max(12px,env(safe-area-inset-right));display:grid;gap:4px}
 aside button{width:46px;height:46px;margin:0;background:white;color:#134d40;box-shadow:0 2px 9px #173c3333;font-size:24px;padding:0}
 aside{justify-items:end}
@@ -196,7 +202,7 @@ aside{justify-items:end}
 <script src="sky-coord-backup.js"></script>
 <script src="sky-locations.js?v=121"></script>
 <script src="sky-trails.js?v=121"></script>
-<script src="sky-providers.js?v=131"></script>
+<script src="sky-providers.js?v=132"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({
@@ -209,12 +215,14 @@ function setupSearch(map,locations,ensureKakao){
   const number=document.querySelector('#towerNumber');
   const found=document.querySelector('#found');
   const byId=new Map();
-  let searchRequest=0;
+  let searchRequest=0, placeMarker;
+  function clearPlaceMarker(){placeMarker?.setMap(null);placeMarker=null;}
   const modes=document.querySelectorAll('#searchModes button');
   for(const mode of modes){
     mode.onclick=()=>{
       if(mode.getAttribute('aria-controls')!=='register')locations.cancel();
       ++searchRequest;
+      clearPlaceMarker();
       found.replaceChildren();
       for(const button of modes){
         const active=button===mode;
@@ -227,38 +235,68 @@ function setupSearch(map,locations,ensureKakao){
   async function searchPlaces(){
     const query=placeQuery.value.trim();
     const request=++searchRequest;
+    clearPlaceMarker();
     if(!query){found.replaceChildren();return;}
     const note=textContent=>found.replaceChildren(Object.assign(document.createElement('div'),{textContent}));
-    if(!window.kakao?.maps?.services?.Places)note('장소 검색을 준비하는 중입니다…');
-    try{
-      await ensureKakao();
-    }catch{
+    note('장소와 주소를 검색하는 중입니다…');
+    try{await ensureKakao();}catch{
       if(request===searchRequest)note('장소 검색에 연결하지 못했습니다. 잠시 후 다시 검색해 주세요.');
       return;
     }
     if(request!==searchRequest)return;
-    const places=new window.kakao.maps.services.Places();
-    places.keywordSearch(query,(data,status)=>{
-      if(request!==searchRequest)return;
-      if(status!==window.kakao.maps.services.Status.OK){
-        found.replaceChildren(Object.assign(document.createElement('div'),{textContent:'검색 결과가 없습니다.'}));
-        return;
-      }
-      found.replaceChildren(...data.slice(0,5).map(item=>{
-        const row=document.createElement('button');
-        const address=item.road_address_name||item.address_name||'주소 미상';
-        const title=document.createElement('strong'),detail=document.createElement('span');
-        title.textContent=item.place_name;
-        detail.textContent=address;
-        row.append(title,detail);
-        row.type='button';
-        row.onclick=()=>{map.setCenter({lat:Number(item.y),lng:Number(item.x)});found.replaceChildren()};
-        return row;
-      }));
+    const api=window.kakao.maps.services;
+    const requestList=run=>new Promise(resolve=>{
+      let timer;
+      const finish=(data,status)=>{clearTimeout(timer);resolve({data:status===api.Status.OK&&Array.isArray(data)?data:[],ok:status===api.Status.OK||status===api.Status.ZERO_RESULT});};
+      timer=setTimeout(()=>finish([],'TIMEOUT'),9000);
+      try{run(finish);}catch{finish([],'ERROR');}
     });
+    const [places,addresses]=await Promise.all([
+      requestList(done=>new api.Places().keywordSearch(query,done)),
+      requestList(done=>new api.Geocoder().addressSearch(query,done))
+    ]);
+    if(request!==searchRequest)return;
+    const results=[
+      ...addresses.data.slice(0,4).map(x=>({kind:'주소',name:x.road_address?.address_name||x.address_name,detail:x.address_name,lat:Number(x.y),lng:Number(x.x)})),
+      ...places.data.slice(0,8).map(x=>({kind:'장소',name:x.place_name,detail:x.road_address_name||x.address_name,lat:Number(x.y),lng:Number(x.x)}))
+    ];
+    const seen=new Set();
+    const rows=[];
+    for(const hit of results){
+      if(!hit.name||!Number.isFinite(hit.lat)||!Number.isFinite(hit.lng)||Math.abs(hit.lat)>90||Math.abs(hit.lng)>180)continue;
+      const id=hit.name+'|'+hit.lat.toFixed(5)+'|'+hit.lng.toFixed(5);
+      if(seen.has(id))continue;
+      seen.add(id);
+      const row=document.createElement('button'),title=document.createElement('strong'),detail=document.createElement('span');
+      title.textContent=hit.name;
+      detail.textContent=hit.kind+(hit.detail&&hit.detail!==hit.name?' · '+hit.detail:'');
+      row.append(title,detail);row.type='button';
+      row.onclick=()=>{
+        placeQuery.blur();
+        clearPlaceMarker();
+        const point={lat:hit.lat,lng:hit.lng};
+        const marker=document.createElement('div'),name=document.createElement('span');
+        marker.className='placeHit';name.textContent=hit.name;marker.append(name);
+        map.setCenter(point);
+        const target=hit.kind==='장소'?5:6;
+        const level=map.getLevel();
+        if(level>target)map.zoom(level-target);
+        placeMarker=map.overlay(point,marker,7);
+        const selected=document.createElement('div');
+        selected.className='placeSelected';
+        selected.textContent=hit.name+' · 지도에 표시 중';
+        found.replaceChildren(selected);
+      };
+      rows.push(row);
+    }
+    if(rows.length)found.replaceChildren(...rows);
+    else note(places.ok&&addresses.ok?'검색 결과가 없습니다. 시·군이나 도로명을 함께 입력해 보세요.':'검색을 완료하지 못했습니다. 잠시 후 다시 검색해 주세요.');
   }
   placeButton.onclick=searchPlaces;
-  placeQuery.onkeydown=event=>{if(event.key==='Enter')searchPlaces()};
+  placeQuery.addEventListener('input',()=>{++searchRequest;clearPlaceMarker();found.replaceChildren();});
+  placeQuery.onkeydown=event=>{
+    if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229){event.preventDefault();searchPlaces();}
+  };
   function group(label,items){
     const options=document.createElement('optgroup');
     options.label=label;

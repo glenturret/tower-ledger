@@ -214,7 +214,7 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
       return {url};
     }
   });
-  map.addControl(new api.AttributionControl({compact:true,customAttribution:'Powered by <a href="https://www.esri.com/">Esri</a>'}),'bottomleft');
+  map.addControl(new api.AttributionControl({compact:true,customAttribution:'Powered by <a href="https://www.esri.com/">Esri</a>'}),'bottom-left');
   const routeSource='ledger-inspection-trail';
   let routeData, disposed=false;
   function renderRoute(){
@@ -383,11 +383,11 @@ function setupProviders(lines) {
     if(!key)throw Error('config');
     return key;
   }
-  const glCdn='https://cdn.jsdelivr.net/npm/maplibre-gl@5.16.0/dist/';
+  const glBundle='vendor/maplibre/maplibre-gl.js?v=5.16.0';
   const styleEndpoint='https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/arcgis/imagery';
   let rotationScript, leafletRotate;
   async function readEsriStyle(key,signal){
-    const result=await fetch(styleEndpoint+'?language=ko&token='+encodeURIComponent(key),{signal});
+    const result=await fetch(styleEndpoint+'?language=ko&places=all&token='+encodeURIComponent(key),{signal});
     if(!result.ok)throw Error('Esri style');
     const style=await result.json();
     if(style.version!==8||!style.sources||!Array.isArray(style.layers))throw Error('Esri style');
@@ -407,12 +407,12 @@ function setupProviders(lines) {
     if(!probe)return false;
     probe.getExtension('WEBGL_lose_context')?.loseContext();
     if(!rotationScript){
-      rotationScript=loadSkyScript(glCdn+'maplibre-gl.js','5uuCMpJARJvc0qchRj0Pde4DdOKngxlNuLm0fOVAnr3Pa7WpHN9/fnrwZVXomOGe')
+      rotationScript=loadSkyScript(glBundle,'5uuCMpJARJvc0qchRj0Pde4DdOKngxlNuLm0fOVAnr3Pa7WpHN9/fnrwZVXomOGe')
         .catch(err=>{rotationScript=null;throw err;});
     }
     let timeout;
     try{
-      await Promise.race([rotationScript,new Promise((_,reject)=>{timeout=setTimeout(reject,3500);})]);
+      await Promise.race([rotationScript,new Promise((_,reject)=>{timeout=setTimeout(reject,6500);})]);
       return !!window.maplibregl?.Map;
     }catch{return false;}finally{clearTimeout(timeout);}
   }
@@ -611,12 +611,13 @@ function setupProviders(lines) {
             await ensureKakao();
           }else{
             key=await configKey('esri',controller.signal);
+            const detailed=basicMode?Promise.resolve(false):canRotateNatively().catch(()=>false);
             let styleTimer;
             try{
               const value=await Promise.race([readEsriStyle(key,controller.signal),new Promise((_,reject)=>{
                 styleTimer=setTimeout(reject,9000);
               })]);
-              const native=!basicMode&&await canRotateNatively().catch(()=>false);
+              const native=await detailed;
               style={value,mode:native?'native':await loadRasterRotation(!basicMode)};
             }catch{}finally{clearTimeout(styleTimer);}
             if(!style)await loadEsri();
