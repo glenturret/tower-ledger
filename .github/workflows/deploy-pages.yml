@@ -41,6 +41,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          name: github-pages-${{ github.run_attempt }}
+      - name: Wait for the Pages artifact to be indexed
+        run: sleep 12
       - name: Publish to the existing GitHub Pages site
         id: publish
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
