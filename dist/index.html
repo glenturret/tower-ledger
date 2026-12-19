@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>테스트 · 철탑 기별대장</title><link rel="stylesheet" href="style.css?v=129"></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>테스트 · 철탑 기별대장</title><link rel="stylesheet" href="style.css?v=130"></head>
 <body><header><div class="brand"><span class="brandmark">⌁</span><div>철탑 기별대장<small id="versionBadge">버전 확인 중</small></div></div><button id="settingsBtn" class="quiet">설정·백업</button></header>
 <aside id="updateNotice" hidden>
   <span id="updateMessage" role="status"></span>
@@ -57,7 +57,7 @@
   <div id="pinRows"></div>
   <input id="pinFile" type="file" accept="image/*" hidden>
 </dialog>
-<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=129"></script><script src="three.min.js?v=129"></script><script src="steel.js?v=129"></script><script src="tower3d.js?v=129"></script><script src="scene.js?v=129"></script><script src="plate-ocr.js?v=129"></script><script src="app.js?v=129"></script><script>
+<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=130"></script><script src="three.min.js?v=130"></script><script src="steel.js?v=130"></script><script src="tower3d.js?v=130"></script><script src="scene.js?v=130"></script><script src="plate-ocr.js?v=130"></script><script src="app.js?v=130"></script><script>
 (()=>{
   const panel=document.getElementById('skyDialog');
   const button=document.getElementById('skyOpen');
@@ -99,7 +99,7 @@
       watchId=navigator.geolocation.watchPosition(success,error,options);
       return frame.stopLedgerWatch;
     };
-    frame.src='skyview.html?v=129';
+    frame.src='skyview.html?v=130';
     panel.append(frame);
     panel.showModal();
     document.documentElement.classList.add('sky-active');

@@ -154,6 +154,17 @@ function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
   const attribution=(raster.attribution||'Esri World Imagery').replace(/[<>&]/g,'');
   const tiles=L.tileLayer(raster.tiles[0],{maxZoom:19,maxNativeZoom:Math.min(19,raster.maxzoom??19),tileSize:raster.tileSize||256,
     attribution,referrerPolicy:'origin'}).addTo(map);
+  // Raster fallback cannot draw the vector label source. Stack Esri's public
+  // transparent reference tiles above imagery, and below trails and tower pins.
+  // The legacy reference service is scheduled to retire in December 2029.
+  map.createPane('esri-reference-labels');
+  const labelPane=map.getPane('esri-reference-labels');
+  labelPane.style.zIndex='350';
+  labelPane.style.pointerEvents='none';
+  L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{
+    pane:'esri-reference-labels',maxZoom:19,maxNativeZoom:19,tileSize:256,
+    attribution:'Reference: Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community'
+  }).addTo(map);
   let loaded=false, failure;
   tiles.on('tileload',()=>{loaded=true;clearTimeout(failure);report('');});
   tiles.on('tileerror',()=>{if(!loaded&&!failure)failure=setTimeout(()=>{
@@ -376,7 +387,7 @@ function setupProviders(lines) {
   const styleEndpoint='https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/arcgis/imagery';
   let rotationScript, leafletRotate;
   async function readEsriStyle(key,signal){
-    const result=await fetch(styleEndpoint+'?token='+encodeURIComponent(key),{signal});
+    const result=await fetch(styleEndpoint+'?language=ko&token='+encodeURIComponent(key),{signal});
     if(!result.ok)throw Error('Esri style');
     const style=await result.json();
     if(style.version!==8||!style.sources||!Array.isArray(style.layers))throw Error('Esri style');
