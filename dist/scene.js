@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {stringLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
+const {conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -287,7 +287,8 @@ if(!pole){
 const slots=g?(g.count===1?[[320,g.single,'중앙']]:[[320-groundSpan,g.left,['좌',groundCircuit('left',s.circuitOneSide)].filter(Boolean).join(' ')],[320+groundSpan,g.right,['우',groundCircuit('right',s.circuitOneSide)].filter(Boolean).join(' ')]]):[];
 for(const [xx,type,pos] of slots){const c=type==='OPGW'?'#387d9e':'#8d7862';path('M'+(xx-26)+' 62 L'+xx+' 93 L'+(xx+12)+' 119',c,3);circle(xx,93,5,c);text(xx<320?xx-74:xx>320?xx+74:320,76,pos+' '+type,c,22);}
 if(!g)text(320,62,'가공지선 미등록','#8ca0a8',20);
-const count=s.stringCount||0;
+const count=s.stringSides?Math.max(0,s.stringSides.supply||0,s.stringSides.load||0):s.stringCount||0;
+const wireOffsets=s.conductorCount===1?[0]:s.conductorCount===4?[-4.5,-1.5,1.5,4.5]:[-2,2];
 const stringScale=fourCircuits || pole ? .68 : 1;
 if(steelPoleProfile.showExample(s)){
   for(const [y,w] of armLevels){
@@ -300,7 +301,7 @@ if(steelPoleProfile.showExample(s)){
 }
 if(s.insulatorType && count){
   const horizontal=s.insulatorType==='내장';
-  const vShape=s.stringArrangement==='V';
+  const vShape=!s.stringSides&&s.stringArrangement==='V';
   const length=48*stringScale;
   const angle=36;
   const halfWidth=length*Math.sin(angle*Math.PI/180);
@@ -310,38 +311,45 @@ if(s.insulatorType && count){
       const xx=320+side*w;
       const ex=horizontal ? xx+side*length : xx;
       const ey=horizontal ? y : y+drop;
+      const oldLayout=!s.stringSides;
+      // In the 2D elevation, tension is illustrated looking sideways:
+      // screen left is the previous tower (supply), right is the next tower (load).
+      const rows=horizontal?[-1,1].map(d=>[d,oldLayout?count:s.stringSides[d<0?'supply':'load']||0]):[[side,count]];
       const stringId=id+'-arm-'+y+'-'+(side<0?'left':'right');
-      if(horizontal)x+='<g id="'+stringId+'">';
-      for(let n=0;n<count;n++){
-        const offset=(n-(count-1)/2)*18*stringScale;
-        const direction=n===0 ? -1 : 1;
-        const startX=xx+(vShape ? direction*halfWidth : horizontal ? 0 : offset);
-        const startY=y+(horizontal ? offset : 0);
-        const endX=horizontal || vShape ? ex : startX;
-        const endY=horizontal ? startY : ey;
-        const rotation=horizontal ? 90 : vShape ? direction*angle : 0;
-        segment([xx,y],[startX,startY],'#435e69',2);
-        if(!vShape) segment([ex,ey],[endX,endY],'#435e69',2);
-        const center=[(startX+endX)/2,(startY+endY)/2];
-        x+='<g data-kind="insulator-string" transform="translate('+point(center)+') rotate('+rotation+') scale('+stringScale+')">';
-        path('M0 -24 V24','#58777c',2.5);
-        for(let j=-18;j<=18;j+=6){
-          x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#234e54" stroke-width=".8"/>';
+      if(horizontal&&oldLayout)x+='<g id="'+stringId+'">';
+      for(const [d,quantity] of (horizontal&&oldLayout?[[side,count]]:rows)){
+        if(!quantity)continue;
+        const end=horizontal?xx+d*length:ex;
+        for(let n=0;n<quantity;n++){
+          const offset=(n-(quantity-1)/2)*18*stringScale;
+          const direction=n===0 ? -1 : 1;
+          const startX=xx+(vShape ? direction*halfWidth : horizontal ? 0 : offset);
+          const startY=y+(horizontal ? offset : 0);
+          const endX=horizontal || vShape ? end : startX;
+          const endY=horizontal ? startY : ey;
+          const rotation=horizontal ? 90 : vShape ? direction*angle : 0;
+          segment([xx,y],[startX,startY],'#435e69',2);
+          if(!vShape) segment([end,ey],[endX,endY],'#435e69',2);
+          const center=[(startX+endX)/2,(startY+endY)/2];
+          x+='<g data-kind="insulator-string"'+(horizontal&&!oldLayout?' data-string-side="'+(d<0?'supply':'load')+'"':'')+' transform="translate('+point(center)+') rotate('+rotation+') scale('+stringScale+')">';
+          path('M0 -24 V24','#58777c',2.5);
+          for(let j=-18;j<=18;j+=6){
+            x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#234e54" stroke-width=".8"/>';
+          }
+          x+='</g>';
         }
-        x+='</g>';
+        circle(end,ey,4,'#45616d');
       }
-      circle(ex,ey,4,'#45616d');
-      if(horizontal){
-        // Mirror the strings about the attachment, with the jumper below both ends.
-        x+='</g><use href="#'+stringId+'" transform="translate('+(2*xx)+' 0) scale(-1 1)"/>';
+      if(horizontal&&oldLayout)x+='</g><use href="#'+stringId+'" transform="translate('+(2*xx)+' 0) scale(-1 1)"/>';
+      if(horizontal && rows.every(([,n])=>n)){
         x+='<g data-kind="jumper">';
-        for(const offset of [-2,2]){
+        for(const offset of wireOffsets){
           const low=y+length*.86+offset;
-          path('M'+(xx-length)+' '+y+' C'+(xx-length)+' '+low+' '+(xx+length)+' '+low+' '+(xx+length)+' '+y,'#385867',1.8);
+          path('M'+(xx-length)+' '+(y+offset)+' C'+(xx-length)+' '+low+' '+(xx+length)+' '+low+' '+(xx+length)+' '+(y+offset),'#385867',1.8);
         }
         x+='</g>';
       }
-      for(const offset of [-2,2]){
+      if(!horizontal||rows.some(([d,n])=>d===side&&n))for(const offset of wireOffsets){
         path('M'+ex+' '+(ey+offset)+' Q'+(ex+side*60)+' '+(ey+30+offset)+' '+(side<0?0:640)+' '+(ey+13+offset),'#637e8d',1.1);
       }
       path('M'+(ex+side*25)+' '+(ey+9)+' v8','#8296a0',1.5);
@@ -419,7 +427,7 @@ if(arresters.length){
     const tip=320+sign*w;
     const scale=stringScale;
     const tension=s.insulatorType==='내장';
-    const topStringY=y-(tension?((Math.max(1,s.stringCount||1)-1)*9*scale):0);
+    const topStringY=y-(tension?((Math.max(1,count)-1)*9*scale):0);
     const positions=['Supply','Load'].filter(direction=>s.arresterSides?.includes('arrester'+number+direction));
     const rows=positions.length?positions:[''];
     x+='<g data-kind="surge-arrester" data-circuit="'+circuit+'" data-side="'+side+'" aria-label="'+circuit+' 피뢰기"><title>'+circuit+' 피뢰기 · 형상 참고용</title>';
@@ -464,6 +472,28 @@ if(showTargets){
 }
 x+='</svg>';return markerSpan(s,id)+x;
 }
+function directionalStrings(s){
+  if(!s.stringSides&&!s.conductorCount)return '';
+  const label=conductorLabel(s.conductorCount)||'도체 구성 미확인';
+  let svg='<svg data-kind="insulator-layout" viewBox="0 0 640 180" role="img" aria-label="'+insulatorLayoutLabel(s)+'" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="180" rx="15" fill="#f0f7f6"/><text x="320" y="28" text-anchor="middle" font-size="22" font-weight="700" fill="#243d51">애자련 양측 개념도 · '+label+'</text><path d="M320 46V155" stroke="#97b5b9" stroke-width="2" stroke-dasharray="5 5"/>';
+  for(const [side,name,x] of [['supply','전원측',155],['load','부하측',485]]){
+    const n=s.stringSides?.[side];
+    svg+='<g data-string-side="'+side+'"><text x="'+x+'" y="63" text-anchor="middle" font-size="24" font-weight="700" fill="#245261">'+name+' '+(n?n+'련':'미확인')+'</text>';
+    if(n)for(let j=0;j<n;j++){
+      const y=104+(j-(n-1)/2)*22;
+      svg+='<path data-kind="side-string" d="M'+(x-52)+' '+y+'h104" stroke="#496674" stroke-width="3"/>';
+      for(let i=-36;i<=36;i+=12)svg+='<ellipse cx="'+(x+i)+'" cy="'+y+'" rx="4" ry="8" fill="#4d9c94"/>';
+    }
+    svg+='</g>';
+  }
+  if(s.conductorCount){
+    for(let j=0;j<s.conductorCount;j++){
+      const y=140+j*6;
+      svg+='<path data-kind="conductor-wire" d="M112 '+y+'H528" stroke="#527182" stroke-width="2"/>';
+    }
+  }
+  return svg+'</svg>';
+}
 function mount(el,{interactive=false,onString}={}){
   const viewer = interactive ? root.Tower3D?.mount(onString) : null;
   const id='elevation-'+(++seq);
@@ -472,7 +502,7 @@ function mount(el,{interactive=false,onString}={}){
   const state=JSON.stringify(s);
   if(state===lastState)return;
   lastState=state;
-  el.innerHTML=diagram(s,id,!!onString);
+  el.innerHTML=diagram(s,id,!!onString)+directionalStrings(s);
   if(interactive){
     const front = el.querySelector('svg:not([data-kind])');
     front.onclick=event=>{
@@ -528,11 +558,11 @@ function mount(el,{interactive=false,onString}={}){
     }
     el.append(layout);
   }
-  el.setAttribute('aria-label','철탑 개념도. '+(s.insulatorType||'애자련 미등록')+' '+(stringLabel(s))+' / '+(s.terrain||'지형 미등록'));},
+  el.setAttribute('aria-label','철탑 개념도. '+(s.insulatorType||'애자련 미등록')+' '+(insulatorLayoutLabel(s))+' / '+(s.terrain||'지형 미등록'));},
   reset(){viewer?.reset();},
   getView:viewer?.getView,
   setView:viewer?.setView
   };
 }
-if(typeof module!=='undefined')module.exports={diagram};else root.TowerScene={mount};
+if(typeof module!=='undefined')module.exports={diagram,directionalStrings};else root.TowerScene={mount};
 })(globalThis);

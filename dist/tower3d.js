@@ -150,30 +150,34 @@ function buildTower(state,activePair){
     beam(mix(a,b,.94),b,.56,steel);
   }
   const tension = state.insulatorType==='내장';
-  const vShape = state.stringArrangement==='V';
+  const vShape = !state.stringSides&&state.stringArrangement==='V';
   const length = four ? 4.1 : pole ? 7 : tension ? 11 : 8.6;
   const drop = vShape ? length*.82 : length;
-  // The twin conductors are illustrative, independent of the recorded string count.
   const spread = four ? .42 : .62;
+  const wires = state.conductorCount===1?[[0,0]]:state.conductorCount===4?sides.flatMap(i=>sides.map(j=>[i*spread,j*spread])):sides.map(i=>[i*spread,0]);
   const wire = ['#395362','#637c8a','#99b1bb'];
-  function insulators(x,y,points){
-    if(steelPoleProfile.showExample(state)){
+  const countFor=(sign,active=true)=>active&&state.stringSides?(state.stringSides[sign>0?'supply':'load']||0):(state.stringCount||0);
+  function insulators(x,y,points,active){
+    if(steelPoleProfile.showExample(state)&&!state.stringSides){
       for(let i=1;i<=4;i++){
         const level = y-1.6*i;
         beam([x,level+.4,0],[x,level-.4,0],i===4 ? 1.3 : .72,steel);
       }
       return;
     }
-    if(!state.insulatorType || !state.stringCount) return;
+    if(!state.insulatorType) return;
     const spacing = four ? 1.5 : 2;
     const height = tension ? y : y-drop;
+    const commonCount=Math.max(...sides.map(sign=>countFor(sign,active)));
     for(const sign of sides){
+      const n=tension?countFor(sign,active):commonCount;
+      if(!n)continue;
       const z = tension ? sign*length : 0;
       if(tension || sign===1){
         const clamp = [x,height,z];
         beam([x-spread,height,z],[x+spread,height,z],.55,steel);
-        for(let i=0;i<state.stringCount;i++){
-          const offset = (i-(state.stringCount-1)/2)*spacing;
+        for(let i=0;i<n;i++){
+          const offset = (i-(n-1)/2)*spacing;
           const start = tension ? [x,y+offset,0] :
             [x+(vShape ? (i===0?-1:1)*length*.62 : offset),y,0];
           const end = tension ? [x,y+offset,z] : [vShape ? x : x+offset,height,0];
@@ -182,18 +186,21 @@ function buildTower(state,activePair){
             beam([x,y,0],start,.32,steel);
             if(!vShape) beam(end,clamp,.32,steel);
           }
-          // Use the actual endpoints for tapping either side, even at full zoom.
           for(let j=0;j<=6;j++) points.push(mix(start,end,j/6));
         }
       }
-      for(const side of sides) cable(x+side*spread,height,z,sign*150,wire);
-      const spacerY = height-.00046*18**2;
-      beam([x-spread,spacerY,z+sign*18],[x+spread,spacerY,z+sign*18],.33,steel);
+      const offsets=active?wires:sides.map(i=>[i*spread,0]);
+      for(const [dx,dy] of offsets) cable(x+dx,height+dy,z,sign*150,wire);
+      if(offsets.length>1){
+        const spacerY = height-.00046*18**2, at=z+sign*18;
+        for(const dy of new Set(offsets.map(([,dy])=>dy)))beam([x-spread,spacerY+dy,at],[x+spread,spacerY+dy,at],.33,steel);
+        if(offsets.length===4)beam([x,spacerY-spread,at],[x,spacerY+spread,at],.33,steel);
+      }
     }
-    if(tension){
+    if(tension&&sides.every(sign=>countFor(sign,active))){
       const sag = length*.77;
-      for(const side of sides){
-        const loop = angle => [x+side*spread,y-sag*Math.sin(angle),-length*Math.cos(angle)];
+      for(const [dx,dy] of (active?wires:sides.map(i=>[i*spread,0]))){
+        const loop = angle => [x+dx,y+dy-sag*Math.sin(angle),-length*Math.cos(angle)];
         let previous = loop(0);
         for(let j=1;j<=18;j++){
           const point = loop(Math.PI*j/18);
@@ -201,7 +208,7 @@ function buildTower(state,activePair){
           previous = point;
         }
       }
-      beam([x-spread,y-sag,0],[x+spread,y-sag,0],.32,steel);
+      if((active?wires.length:2)>1)beam([x-spread,y-sag,0],[x+spread,y-sag,0],.32,steel);
     }
   }
   for(const sign of sides){
@@ -252,7 +259,7 @@ function buildTower(state,activePair){
       }
       beam([tip,y,-.6],[tip,y,.6],.7,selected?gold:steel);
       const points=[[tip,y,0]];
-      insulators(tip,y,points);
+      insulators(tip,y,points,!four||!activePair||selected);
       if(index===(four && activePair==='upper'?3:0)){
         const count=state['supportCount'+circuit.slice(1)];
         for(let j=0;j<count;j++){
@@ -278,7 +285,7 @@ function buildTower(state,activePair){
           // Photo-inspired silhouette, not electrical dimensions or installation guidance.
           for(const depth of positions.length?positions:[1]){
             const span=tension?length:four?5.2:8.4;
-            const topStringY=tension?y+(Math.max(1,state.stringCount||1)-1)*(four?1.5:2)/2:y-2.3;
+            const topStringY=tension?y+(Math.max(1,countFor(depth))-1)*(four?1.5:2)/2:y-2.3;
             const bodyY=topStringY+(four?1.1:1.4);
             const p=t=>[tip,bodyY,depth*span*t];
             beam([tip,topStringY,depth*span*.08],p(.15),.36,metal);
