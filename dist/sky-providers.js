@@ -157,7 +157,7 @@ function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
   // Raster fallback cannot draw the vector label source. Stack Esri's public
   // transparent reference tiles above imagery, and below trails and tower pins.
   // The legacy reference service is scheduled to retire in December 2029.
-  map.createPane('esri-reference-labels');
+  map.createPane('esri-reference-labels',map.getPane('tilePane'));
   const labelPane=map.getPane('esri-reference-labels');
   labelPane.style.zIndex='350';
   labelPane.style.pointerEvents='none';
