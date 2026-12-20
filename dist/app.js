@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=132,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=133,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));

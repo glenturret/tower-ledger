@@ -26,6 +26,7 @@ function createSkyMap() {
       engine.fitTrail(bounds);
     },
     getLevel: () => engine.level(),
+    show: view => engine.show(view),
     setCenter: point => engine.centerOn(point),
     zoom: delta => engine.zoom(delta),
     overlay(point, content, zIndex) {
@@ -287,12 +288,28 @@ function loadSkyScript(src,integrity) {
   });
 }
 
+// Levels count down as the map zooms in. Do not imply street-level GPS precision for coarse fixes.
+function esriLocationLevel(accuracy){
+  if(accuracy<=35)return 0;
+  if(accuracy<=100)return 2;
+  if(accuracy<=200)return 3;
+  return accuracy<=1000?5:7;
+}
+
 function setupProviders(lines) {
   const el=id=>document.getElementById(id);
   const form=document.querySelector('form');
   const viewer=el('viewer'), go=el('go'), notice=el('mapNotice');
   const engines={}, ui=createSkyMap();
   const defaultPoint={lat:36.3,lng:127.8};
+  const esriFallback={center:{lat:35.18,lng:128.11},level:5}; // Jinju overview, not a GPS fix.
+  function firstView(id){
+    if(id!=='esri')return {center:defaultPoint,level:12};
+    try{
+      const {point,accuracy}=locationPoint(window.frameElement?.peekLedgerPosition?.());
+      return {center:point,level:esriLocationLevel(accuracy)};
+    }catch{return esriFallback;}
+  }
   const containers={kakao:el('map'),esri:el('esriMap')};
   const names={kakao:'카카오 스카이뷰',esri:'Esri 위성지도'};
   let active, choice, initialized=false, retry=false, basicMode=false, trails;
@@ -310,7 +327,7 @@ function setupProviders(lines) {
     form.hidden=false;
     el('returnMap').hidden=!active;
     el('msg').textContent='';
-    el('mapHelp').textContent=active?'현재 지도 위치를 이어서 봅니다.':'위치 접근을 허용하면 현재 위치에서 시작합니다.';
+    el('mapHelp').textContent=active?'현재 지도 위치를 이어서 봅니다.':(esri?'위치 접근을 허용하면 내 위치 주변을 확대해 시작합니다. 위치를 못 받으면 진주 주변을 먼저 보여줍니다.':'위치 접근을 허용하면 현재 위치에서 시작합니다.');
     el('esriTab').setAttribute('aria-pressed',String(esri));
     el('kakaoTab').setAttribute('aria-pressed',String(!esri));
     go.textContent=names[choice]+' 열기';
@@ -333,7 +350,7 @@ function setupProviders(lines) {
   }
   function display(id,key,replace=false,style=null){
     const previous=engines[active];
-    const view=previous?{center:previous.center(),level:previous.level()}:{center:defaultPoint,level:12};
+    const view=previous?{center:previous.center(),level:previous.level()}:firstView(id);
     form.hidden=true;
     viewer.hidden=false;
     notice.replaceChildren();
@@ -440,7 +457,7 @@ function setupProviders(lines) {
   const locate=el('myLocation'), locationStatus=el('locationStatus');
   let locationMarker, locationMessageTimer, autoMoveCancelled=false;
   const cancelAutoMove=()=>{autoMoveCancelled=true;};
-  for(const id of ['map','esriMap','plus','minus','found','pick','trailMapBar','trailBox']){
+  for(const id of ['map','esriMap','plus','minus','found','pick','trailMapBar','trailBox','searchModes','placeSearch','towerSearch']){
     for(const event of ['pointerdown','wheel','click','keydown']){
       el(id).addEventListener(event,cancelAutoMove,{capture:true,passive:true});
     }
@@ -472,7 +489,16 @@ function setupProviders(lines) {
   function locationRadius(accuracy){
     return accuracy>=1000?(accuracy/1000).toFixed(1)+'km':Math.max(1,Math.round(accuracy))+'m';
   }
-  function startLiveLocation(centerFirst=false){
+  function focusLocation(point,accuracy){
+    const level=ui.getLevel();
+    const target=active==='esri'?esriLocationLevel(accuracy):(accuracy<=200?4:7);
+    if(active==='esri')ui.show({center:point,level:target});
+    else{
+      if(level>target)ui.zoom(level-target);
+      ui.setCenter(point);
+    }
+  }
+  function startLiveLocation(refineAccuracy=null){
     if(!mayWatch||stopWatch||document.hidden)return;
     const epoch=++watchEpoch;
     const options={enableHighAccuracy:true,maximumAge:0,timeout:15000};
@@ -483,12 +509,11 @@ function setupProviders(lines) {
         lastFixTime=fix.timestamp;
         trails?.receive(fix);
         plotPosition(point);
-        if(centerFirst&&!autoMoveCancelled){
-          const level=ui.getLevel(), targetLevel=accuracy<=200?4:7;
-          if(level>targetLevel)ui.zoom(level-targetLevel);
-          ui.setCenter(point);
+        if(autoMoveCancelled)refineAccuracy=null;
+        if(refineAccuracy!==null&&accuracy<refineAccuracy){
+          focusLocation(point,accuracy);
+          refineAccuracy=active==='esri'&&accuracy>100?accuracy:null;
         }
-        centerFirst=false;
         showLocationStatus((accuracy>200?'대략적인 위치':'내 위치 실시간 갱신')+' · 오차 약 '+locationRadius(accuracy),true);
       }catch{}
     };
@@ -557,15 +582,10 @@ function setupProviders(lines) {
       const {point,accuracy}=locationPoint(fix);
       lastFixTime=fix.timestamp;
       plotPosition(point);
-      if(!automatic||!autoMoveCancelled){
-        const level=ui.getLevel();
-        const targetLevel=accuracy<=200?4:7;
-        if(level>targetLevel)ui.zoom(level-targetLevel);
-        ui.setCenter(point);
-      }
+      if(!automatic||!autoMoveCancelled)focusLocation(point,accuracy);
       showLocationStatus('내 위치 · 오차 약 '+locationRadius(accuracy),true);
       mayWatch=true;
-      startLiveLocation();
+      startLiveLocation(automatic&&active==='esri'&&accuracy>100?accuracy:null);
     }catch(error){
       if(attempt!==locationAttempt)return;
       const message=error?.code===0?'이 브라우저에서는 위치를 사용할 수 없어요.'
@@ -574,7 +594,7 @@ function setupProviders(lines) {
         :'현재 위치를 확인하지 못했어요. 잠시 후 ‘내 위치’를 다시 눌러 주세요.';
       showLocationStatus(message);
       trails?.signal(message);
-      if(error?.code!==0&&error?.code!==1){mayWatch=true;startLiveLocation(automatic);}
+      if(error?.code!==0&&error?.code!==1){mayWatch=true;startLiveLocation(automatic?Infinity:null);}
     }finally{
       if(attempt===locationAttempt)locate.removeAttribute('aria-busy');
     }
