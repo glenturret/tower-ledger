@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>테스트 · 철탑 기별대장</title><link rel="stylesheet" href="style.css?v=143"></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>테스트 · 철탑 기별대장</title><link rel="stylesheet" href="style.css?v=144"></head>
 <body><header><div class="brand"><span class="brandmark">⌁</span><div>철탑 기별대장<small id="versionBadge">버전 확인 중</small></div></div><button id="settingsBtn" class="quiet">설정·백업</button></header>
 <aside id="updateNotice" hidden>
   <span id="updateMessage" role="status"></span>
@@ -9,7 +9,7 @@
 <dialog id="skyDialog" aria-labelledby="skyTitle">
   <div><strong id="skyTitle">위성지도</strong><button id="skyClose" type="button">닫기 ×</button></div>
 </dialog>
-<a href="structure.html" style="display:flex;justify-content:space-between;background:#e1f1eb;color:#15594b;padding:14px 16px;border-radius:12px;text-decoration:none;font-weight:700;margin:12px 0 20px">송전탑 구조 및 명칭 <span>도면 보기 ›</span></a><details class="note-panel" id="fieldNotes"><summary><strong>현장 참고 메모</strong></summary>
+<a href="structure.html?v=144" style="display:flex;justify-content:space-between;background:#e1f1eb;color:#15594b;padding:14px 16px;border-radius:12px;text-decoration:none;font-weight:700;margin:12px 0 20px">송전탑 구조 및 명칭 <span>도면 보기 ›</span></a><details class="note-panel" id="fieldNotes"><summary><strong>현장 참고 메모</strong></summary>
 <p class="caption" id="fieldNotesWarning"><strong>개인 메모 · 미검증</strong><br>활선 작업의 접근 가능 여부를 이 메모로 판단하지 마세요. 실제 작업은 사내 승인 기준과 작업계획을 따르세요.</p>
 <label for="fieldNotesInput">참고 내용</label>
 <textarea id="fieldNotesInput" rows="5" maxlength="12000" aria-describedby="fieldNotesWarning" placeholder="참고 내용을 입력하세요. 줄을 추가해 계속 기록할 수 있습니다." style="display:block;width:100%;margin:6px 0 10px"></textarea>
@@ -68,7 +68,7 @@
   <div id="pinRows"></div>
   <input id="pinFile" type="file" accept="image/*" hidden>
 </dialog>
-<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=143"></script><script src="three.min.js?v=143"></script><script src="steel.js?v=143"></script><script src="tower3d.js?v=143"></script><script src="scene.js?v=143"></script><script src="plate-ocr.js?v=143"></script><script src="app.js?v=143"></script><script>
+<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=144"></script><script src="three.min.js?v=144"></script><script src="steel.js?v=144"></script><script src="tower3d.js?v=144"></script><script src="scene.js?v=144"></script><script src="plate-ocr.js?v=144"></script><script src="app.js?v=144"></script><script>
 (()=>{
   const panel=document.getElementById('skyDialog');
   const button=document.getElementById('skyOpen');
@@ -112,7 +112,7 @@
       watchId=navigator.geolocation.watchPosition(success,error,options);
       return frame.stopLedgerWatch;
     };
-    frame.src='skyview.html?v=143';
+    frame.src='skyview.html?v=144';
     panel.append(frame);
     panel.showModal();
     document.documentElement.classList.add('sky-active');

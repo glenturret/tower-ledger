@@ -3,11 +3,33 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f1f5f3;color:#153831;font:16px/1.5 system-ui,sans-serif;word-break:keep-all}header{background:#12362f;color:white}main,header div{max-width:990px;margin:auto;padding:16px}a{color:inherit;text-decoration:none;font-size:14px}h1{font-size:25px;margin:8px 0 0}button{cursor:pointer;font:inherit;color:inherit;border:0;background:white;border-radius:9px;padding:10px 6px}nav{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:14px}nav button[aria-pressed=true]{background:#116854;color:white}article{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}figure{margin:0;background-color:white;background-image:radial-gradient(#cddad8 .7px,transparent .8px);background-size:14px 14px;border:1px solid #dae5e0;border-radius:15px;align-self:start}svg{display:block;width:100%;height:auto}h2{font-size:20px;margin:0 0 8px}p{margin:6px 0;font-size:14px;color:#49655f}#keys{display:grid;grid-template-columns:1fr 1fr;gap:5px}#keys button{display:flex;align-items:center;text-align:left;font-size:14px;line-height:1.25;gap:6px;min-height:45px}b{background:#185e55;color:white;padding:4px;border-radius:50%;min-width:24px;text-align:center;font-size:12px}#keys [aria-pressed=true]{box-shadow:inset 0 0 0 2px #d85b1e;background:#fff3e7}#keys [aria-pressed=true] b{background:#b9420b}#info{padding:12px;border-left:4px solid #da601d;background:#fff;margin:10px 0;min-height:80px}small{color:#526c66}g[role]{cursor:pointer}g[role]:focus{outline:2px dotted #b9420b}footer{font-size:13px;color:#56716a;margin:16px 0}
 @media(max-width:680px){main{padding:10px}article{display:block}nav button{font-size:14px;padding:10px 0}nav{gap:3px;margin-bottom:8px}svg{max-height:44vh}h2{margin-top:8px;font-size:17px}#info{margin:6px 0;padding:8px;min-height:0}header div{padding:9px 14px}h1{font-size:21px;margin-top:2px}}
+
+[hidden]{display:none!important}.reference-categories{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.reference-categories button,.clearance-action{border:1px solid #9bbeb2;border-radius:10px;background:#fff;color:#153831;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+.reference-categories button[aria-pressed=true]{background:#12362f;color:#fff;border-color:#12362f}
+#clearance{background:white;border:1px solid #cadbd3;border-radius:14px;padding:16px}
+#clearance h2{margin:0 0 8px}.clearance-warning{margin:0 0 14px;border-left:4px solid #a36200;padding:9px 12px;background:#fff4de;color:#513000}
+#clearanceInput{display:block;width:100%;min-height:130px;resize:vertical;margin:6px 0 10px;padding:10px;border:1px solid #9bbeb2;border-radius:8px;font:inherit}
+.clearance-action:not(:disabled){background:#12362f;color:#fff}.clearance-action:disabled{opacity:.55;cursor:default}
+#clearanceStatus{margin-bottom:0;font-size:14px}
 </style>
 <header><div><a href="./">‹ 철탑 기별대장</a><h1>송전탑 구조 및 명칭</h1></div></header>
-<main><nav aria-label="도면 선택"></nav><article><figure><svg viewBox="0 0 400 408" aria-label="송전탑 부재 위치도"></svg></figure>
+<main>
+<div class="reference-categories" role="group" aria-label="대분류">
+<button id="diagramCategory" type="button" aria-controls="diagramContent" aria-pressed="true">구조 및 명칭</button>
+<button id="clearanceCategory" type="button" aria-controls="clearance" aria-pressed="false">활선 이격거리</button>
+</div>
+<div id="diagramContent"><nav aria-label="도면 선택"></nav><article><figure><svg viewBox="0 0 400 408" aria-label="송전탑 부재 위치도"></svg></figure>
 <section><h2></h2><p>도면 번호나 부재 이름을 눌러 위치를 확인하세요.</p><div id="info" aria-live="polite"></div><div id="keys"></div></section></article>
-<footer>제공 도면을 재구성한 학습용 개념도입니다. 치수와 비율은 실제 철탑에 따라 다릅니다.<br>복재는 사재와 수평재를, 기초재는 주각재·앵커재·주각연장재를 가리킵니다.</footer></main>
+<footer>제공 도면을 재구성한 학습용 개념도입니다. 치수와 비율은 실제 철탑에 따라 다릅니다.<br>복재는 사재와 수평재를, 기초재는 주각재·앵커재·주각연장재를 가리킵니다.</footer></div>
+<section id="clearance" aria-labelledby="clearanceHeading" hidden>
+<h2 id="clearanceHeading">활선 이격거리</h2>
+<p class="clearance-warning" id="clearanceWarning"><strong>개인 메모 · 미검증</strong><br>아래 수치는 공식 작업 기준이 아닙니다. 활선 접근 가능 여부 판단에 사용하지 말고 사내 승인 기준과 작업계획을 따르세요.</p>
+<label for="clearanceInput">전압별 참고 메모</label>
+<textarea id="clearanceInput" rows="5" maxlength="12000" aria-describedby="clearanceWarning" placeholder="항목을 한 줄씩 추가할 수 있습니다."></textarea>
+<button class="clearance-action" id="saveClearance" type="button" disabled>내 메모로 저장</button>
+<p id="clearanceStatus" role="status">이 브라우저에만 저장됩니다. 전체 기록 백업에는 포함되지 않습니다.</p>
+</section></main>
 <script>
 const $=s=>document.querySelector(s);
 function lattice(rows){
@@ -59,7 +81,7 @@ function select(i){
 function show(i){
  page=i;
  const [,title,path,items]=pages[i];
- $('h2').textContent=title;
+ $('#diagramContent h2').textContent=title;
  [...nav.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
  keys.replaceChildren();
  svg.innerHTML='<path d="'+path+'" fill="none" stroke="#24434c" stroke-width="1.7" stroke-linejoin="round"/>';
@@ -87,4 +109,4 @@ pages.forEach(([name],i)=>{
  const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);nav.append(b);
 });
 show(0);
-</script></html>
+</script><script src="clearance-notes.js?v=144" defer></script></html>
