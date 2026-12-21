@@ -373,8 +373,9 @@ function drawLamp(xx,y,intensity){
   const color=high?'#ffffff':'#ff542f';
   circle(xx,y,high?8:6,'#34485d');
   x+='<g class="aviationPulse '+(high?'whiteLamp':'warmLamp')+'">';
-  circle(xx,y,high?15:intensity==='중광도'?12:10,color,'aviationHalo');
-  circle(xx,y,high?6:4.5,color,'aviationLens');
+  circle(xx,y,high?24:intensity==='중광도'?20:17,color,'aviationHalo');
+  circle(xx,y,high?8.5:6.5,color,'aviationLens');
+  if(!high)circle(xx,y,2.7,'#ffe2b0');
   x+='</g>';
 }
 text(320,558,s.terrain||'지형 미등록','#5b786b',22);

@@ -32,4 +32,7 @@ assert.match(css,/\.whiteLamp\s*\{--lamp-color:#fff/);
 assert.match(css,/\.warmLamp\s*\{--lamp-color:#ff542f/);
 assert.match(css,/animation:aviationPulse 2\.4s/);
 assert.match(css,/prefers-reduced-motion:reduce\)\{\.aviationPulse\{animation:none/);
+assert.match(diagram,/class="aviationHalo"[^>]*r="24"/);
+assert.match(diagram,/class="aviationLens"[^>]*r="8.5"/);
+assert.match(css,/0 0 34px 8px var\(--lamp-glow\)/);
 console.log('PASS night sky and projected lamps: high white, medium/low red-orange, absent off, rotation, tap targets, reduced motion');
