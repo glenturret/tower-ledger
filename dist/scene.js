@@ -426,39 +426,41 @@ if(['left','right'].includes(oneSide)&&(!fourCircuits||highlighted)){
 }
 const arresters=Array.isArray(s.arresterCircuits)?s.arresterCircuits.filter(value=>['#1','#2'].includes(value)):[];
 if(arresters.length&&(!fourCircuits||highlighted)){
-  const y=fourCircuits?(highlighted==='upper'?199:highlighted==='lower'?346:199):armLevels[1][0];
+  const firstArm=fourCircuits&&highlighted==='lower'?3:0;
+  const phaseArms=armLevels.slice(firstArm,firstArm+3);
   for(const circuit of arresters){
     const number=Number(circuit.slice(1));
     const side=['left','right'].includes(oneSide)?(number===1?oneSide:oneSide==='left'?'right':'left'):(number===1?'left':'right');
-    const [,w]=armLevels.find(([level])=>level===y)??armLevels[1];
-    const sign=side==='left'?-1:1;
-    const tip=320+sign*w;
-    const scale=stringScale;
-    const tension=s.insulatorType==='내장';
-    const topStringY=y-(tension?((Math.max(1,count)-1)*9*scale):0);
-    const positions=['Supply','Load'].filter(direction=>s.arresterSides?.includes('arrester'+number+direction));
-    const rows=positions.length?positions:[''];
-    x+='<g data-kind="surge-arrester" data-circuit="'+circuit+'" data-side="'+side+'" aria-label="'+circuit+' 피뢰기"><title>'+circuit+' 피뢰기 · 형상 참고용</title>';
-    rows.forEach((direction,i)=>{
-      const ty=topStringY-(6+i*10)*scale;
-      x+='<g data-arrester-direction="'+direction+'" transform="translate('+tip+' '+ty+') scale('+sign*scale+' '+scale+')">';
-      // Match the pictured profile: short ribbed ends above the long main string.
-      const foot=6+i*10;
-      path('M4 '+foot+' L7 0 H9 M37 0 H40 L45 '+foot,'#49616e',2);
-      for(const [a,b] of [[8,19],[31,41]]){
-        path('M'+a+' 0 H'+b,'#4b6269',3);
-        for(let j=a+2;j<b-1;j+=2.8){
-          x+='<ellipse cx="'+j+'" cy="0" rx=".95" ry="3.9" fill="#54727e" stroke="#2a4451" stroke-width=".45"/>';
+    for(const [phase,[y,w]] of phaseArms.entries()){
+      const sign=side==='left'?-1:1;
+      const tip=320+sign*w;
+      const scale=stringScale;
+      const tension=s.insulatorType==='내장';
+      const topStringY=y-(tension?((Math.max(1,count)-1)*9*scale):0);
+      const positions=['Supply','Load'].filter(direction=>s.arresterSides?.includes('arrester'+number+direction));
+      const rows=positions.length?positions:[''];
+      x+='<g data-kind="surge-arrester" data-circuit="'+circuit+'" data-side="'+side+'" data-phase="'+phase+'" aria-label="'+circuit+' '+'상중하'[phase]+'단 피뢰기"><title>'+circuit+' 피뢰기 · 형상 참고용</title>';
+      rows.forEach((direction,i)=>{
+        const ty=topStringY-(6+i*10)*scale;
+        x+='<g data-arrester-direction="'+direction+'" transform="translate('+tip+' '+ty+') scale('+sign*scale+' '+scale+')">';
+        // Match the pictured profile: short ribbed ends above the long main string.
+        const foot=6+i*10;
+        path('M4 '+foot+' L7 0 H9 M37 0 H40 L45 '+foot,'#49616e',2);
+        for(const [a,b] of [[8,19],[31,41]]){
+          path('M'+a+' 0 H'+b,'#4b6269',3);
+          for(let j=a+2;j<b-1;j+=2.8){
+            x+='<ellipse cx="'+j+'" cy="0" rx=".95" ry="3.9" fill="#54727e" stroke="#2a4451" stroke-width=".45"/>';
+          }
         }
-      }
-      path('M19 0 H22 M28 0 H31','#778992',1.25);
+        path('M19 0 H22 M28 0 H31','#778992',1.25);
+        x+='</g>';
+      });
+      const cx=tip+sign*24*scale;
+      if(phase===1)text(cx,topStringY-(13+10*(rows.length-1))*scale,circuit+' 피뢰기','#345260',10);
       x+='</g>';
-    });
-    const cx=tip+sign*24*scale;
-    text(cx,topStringY-(13+10*(rows.length-1))*scale,circuit+' 피뢰기','#345260',10);
-    x+='</g>';
+    }
   }
-  if(!['left','right'].includes(oneSide))text(320,y+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
+  if(!['left','right'].includes(oneSide))text(320,phaseArms[1][0]+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
 }
 if(showTargets){
   const buttonRadius=fourCircuits ? 19 : 27;

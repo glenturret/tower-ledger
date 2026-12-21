@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const base={id:'one',lineId:M.LINES[0].id,tower:1,part:'애자련',insulatorType:'내장',stringCount:2,status:'등록',note:'',land:[],photos:[],createdAt:'2026-11-06T00:00:00Z'};
 const validate=r=>M.validate({format:'tower-ledger',version:4,records:[r]});assert.doesNotThrow(()=>validate(base));assert.throws(()=>validate({...base,stringCount:3}));
 for(const type of ['내장','현수'])for(const count of [1,2]){const html=D.diagram({insulatorType:type,stringCount:count});assert.equal([...html.matchAll(/data-kind="insulator-string"/g)].length,6*count);assert(html.includes('rotate('+(type==='내장'?90:0)+')'));}
-const arresterSvg=D.diagram({arresterCircuits:['#1','#2'],circuitOneSide:'left'});assert.equal([...arresterSvg.matchAll(/data-kind="surge-arrester"/g)].length,2);assert.match(arresterSvg,/data-circuit="#1" data-side="left"/);assert.match(arresterSvg,/data-circuit="#2" data-side="right"/);assert.match(D.diagram({arresterCircuits:['#1'],circuitOneSide:'right'}),/data-circuit="#1" data-side="right"/);
+const arresterSvg=D.diagram({arresterCircuits:['#1','#2'],circuitOneSide:'left'});assert.equal([...arresterSvg.matchAll(/data-kind="surge-arrester"/g)].length,6);assert.match(arresterSvg,/data-circuit="#1" data-side="left"/);assert.match(arresterSvg,/data-circuit="#2" data-side="right"/);assert.match(D.diagram({arresterCircuits:['#1'],circuitOneSide:'right'}),/data-circuit="#1" data-side="right"/);
 const ballCircuits=[{count:9,color:'orange'},{count:6,color:'white'}];
 for(const groundWires of [undefined,{count:1,single:'OPGW'},{count:2,left:'OPGW',right:'GW'}]){
   const svg=D.diagram({groundWires,ballCount:15,ballCircuits});

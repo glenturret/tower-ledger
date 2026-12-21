@@ -11,18 +11,23 @@ const state=M.scene(restore,id,1);
 assert.equal(state.arresterCircuits.join(),'#1');
 assert.equal(state.arresterSides.join(),'arrester1Supply');
 assert.match(S.diagram(state),/data-circuit="#1" data-side="left"/);
-assert.match(S.diagram(state),/data-arrester-direction="Supply"/);
+const phaseTags=diagram=>[...diagram.matchAll(/data-kind="surge-arrester" data-circuit="([^"]+)" data-side="([^"]+)" data-phase="([^"]+)"/g)].map(m=>m.slice(1));
+assert.deepEqual(phaseTags(S.diagram(state)),[['#1','left','0'],['#1','left','1'],['#1','left','2']]);
+assert.equal([...S.diagram(state).matchAll(/data-arrester-direction="Supply"/g)].length,3);
+assert.equal([...S.diagram({...state,circuitOneSide:'right',arresterSides:['arrester1Supply','arrester1Load']}).matchAll(/data-arrester-direction="Load"/g)].length,3);
 assert.doesNotMatch(S.diagram(state),/data-arrester-direction="Load"/);
 const build=window.Tower3D.buildTower;
 function ribs(s,pair){return build(s,pair).parts.filter(p=>p.disc&&p.color[0]==='#294550');}
 for (const side of [undefined,'left','right']){
   const parts=ribs({...state,circuitOneSide:side});
-  assert.equal(parts.length,12);
+  assert.equal(parts.length,36);
+  assert.equal(new Set(parts.map(p=>p.points[0][1])).size,3);
   assert.ok(parts.every(p=>(side==='right'?p.points[0][0]>0:p.points[0][0]<0)&&p.points[0][2]>0));
 }
 assert.ok(ribs({...state,arresterSides:['arrester1Load']}).every(p=>p.points[0][2]<0));
 assert.equal(ribs({...state,towerCircuitCount:4}).length,0);
-for(const pair of ['upper','lower'])assert.equal(ribs({...state,towerCircuitCount:4},pair).length,12);
+for(const pair of ['upper','lower'])assert.equal(ribs({...state,towerCircuitCount:4},pair).length,36);
+assert.equal(ribs({...state,arresterSides:['arrester1Supply','arrester1Load']}).length,72);
 assert.equal(ribs(M.scene([],id,1)).length,0);
 const block=app.slice(app.indexOf(" if(current==='linesView'){")+1,app.indexOf(" if(current==='listView'){"));
 const make=()=>({children:[],append(...nodes){this.children.push(...nodes);},setAttribute(){}});

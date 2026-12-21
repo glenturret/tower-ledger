@@ -278,9 +278,11 @@ function buildTower(state,activePair){
         const level=2-index%3;
         targets.push({level,points,count:state.insulatorPhotos?.[level]||0,info:state.insulatorInfoSaved});
       }
-      if((!four && index===1) || (selected && index%3===1)){
-        if(state.circuitOneSide) label([tip,y+2.8,0],circuit,'#194d61');
-        // Unconfigured left/right uses the same provisional placement as the elevation.
+      if(state.circuitOneSide&&((!four&&index===1)||(selected&&index%3===1))){
+        label([tip,y+2.8,0],circuit,'#194d61');
+      }
+      if(!four||selected){
+        // Render every phase of the selected circuit and preserve supply/load placement.
         if(state.arresterCircuits?.includes(circuit)){
           const key = 'arrester'+circuit.slice(1);
           const positions = sides.filter(z=>state.arresterSides?.includes(key+(z>0?'Supply':'Load')));
