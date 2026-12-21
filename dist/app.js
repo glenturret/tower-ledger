@@ -1,10 +1,9 @@
 'use strict';
-const APP_VERSION=136,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=137,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
 let lineVoltages={},lineConductors={};
-let savingLineConductor=false;
 const mainScene=TowerScene.mount($('mainScene'),{interactive:true,onString:openStringPhotos}),editScene=TowerScene.mount($('editScene'));
 let plateOcrBusy=false;
 let pendingPlateAutoRead;
@@ -285,7 +284,7 @@ function showPhoto(src,title,caption){$('photoViewerImage').src=src;$('photoView
 function renderPhotoFinder(){const query=$('photoSearch').value.trim().toLocaleLowerCase('ko-KR'),items=scopedRecords().filter(record=>record.lineId===lineId&&record.tower===tower&&record.photos.length).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)),fragment=document.createDocumentFragment();let shown=0;for(const record of items){const recordText=[record.part,equipmentName(record.part),record.part==='표시찰'?'':M.label(record,circuitLayouts[record?.lineId]),record.note].join(' ').toLocaleLowerCase('ko-KR'),matches=record.photos.map((src,index)=>({src,index,label:photoPositionLabel(record.photoPositions?.[index],record.part)})).filter(photo=>!query||recordText.includes(query)||photo.label.toLocaleLowerCase('ko-KR').includes(query)||photo.label.replace('단 ','부 ').includes(query));if(!matches.length)continue;shown+=matches.length;const card=document.createElement('article');card.className='photoFinderCard';const head=document.createElement('div');head.className='photoFinderHead';const text=document.createElement('div');const title=document.createElement('strong');title.textContent=equipmentName(record.part);const detail=document.createElement('small');detail.textContent=M.label(record,circuitLayouts[record?.lineId])+' · '+stamp(record.createdAt);text.append(title,detail);const open=document.createElement('button');open.type='button';open.textContent='항목 열기';open.onclick=()=>{if(record.circuit)circuit=record.circuit;$('photoFinder').close();openEditor(record.part);};head.append(text,open);const grid=document.createElement('div');grid.className='photoFinderPhotos';for(const photo of matches){const button=document.createElement('button');button.type='button';button.className='finderThumb';const image=document.createElement('img');image.src=photo.src;image.alt=photo.label;image.loading='lazy';const caption=document.createElement('span');caption.textContent=photo.label;button.append(image,caption);button.onclick=()=>showPhoto(photo.src,equipmentName(record.part)+' · '+photo.label,line().name+' / '+tower+'호 / '+stamp(record.createdAt));grid.append(button);}card.append(head,grid);fragment.append(card);}$('photoFinderResults').replaceChildren(fragment);$('photoFinderSummary').textContent=shown?shown+'장의 사진을 찾았습니다.':query?'검색 결과가 없습니다.':'등록된 사진이 없습니다.';}
 function openPhotoFinder(){$('photoFinderTower').textContent=line().name+' / '+tower+'호';$('photoSearch').value='';renderPhotoFinder();$('photoFinder').showModal();}
 async function deleteHistoryPhoto(record,index){if(!await ask('사진 삭제','이 기록에서 선택한 사진을 삭제할까요? 삭제 후에는 복구할 수 없습니다.','삭제'))return;const wasLatest=latest(part)?.id===record.id,updated={...record,photos:record.photos.filter((_,photoIndex)=>photoIndex!==index),photoAppliedAt:record.photos.map((_,i)=>record.photoAppliedAt?.[i]||record.createdAt).filter((_,photoIndex)=>photoIndex!==index),...(record.photoPositions?{photoPositions:record.photoPositions.filter((_,photoIndex)=>photoIndex!==index)}:{})};try{await transaction('records','readwrite',tx=>tx.objectStore('records').put(updated));const position=records.findIndex(item=>item.id===record.id);if(position>=0)records[position]=updated;if(wasLatest){photos=[...updated.photos];photoAppliedAt=[...updated.photoAppliedAt];photoPositions=updated.photoPositions?.length===photos.length?[...updated.photoPositions]:photos.map(()=>'general');}renderPhotos();renderHistory();render();toast('사진을 삭제했습니다.');}catch{toast('사진을 삭제하지 못했습니다. 저장 공간을 확인해주세요.');}}
-async function closeEditor(){if(saving||savingLineConductor)return toast('저장을 마치는 중입니다. 잠시만 기다려주세요.');if((dirty||arresterChanged()||lineConductorChanged())&&!await ask('저장하지 않고 닫기','입력한 변경 내용은 저장되지 않습니다.','닫기'))return;$('editor').close();}
+async function closeEditor(){if(saving)return toast('저장을 마치는 중입니다. 잠시만 기다려주세요.');if((dirty||arresterChanged()||lineConductorChanged())&&!await ask('저장하지 않고 닫기','입력한 변경 내용은 저장되지 않습니다.','닫기'))return;$('editor').close();}
 function restoreRequiredFields(){
   $('choiceInput').required=!$('choiceInput').disabled;
 }
@@ -301,7 +300,7 @@ function clearEditorFields(){
   groundVisibility();updatePairedLineFields();renderPhotos();preview();
 }
 $('resetInputs').onclick=async()=>{
-  if(saving||processing||savingLineConductor)return toast('사진 처리나 저장이 끝난 뒤 초기화해주세요.');
+  if(saving||processing)return toast('사진 처리나 저장이 끝난 뒤 초기화해주세요.');
   if(!await ask('입력 초기화',equipmentName(part)+'의 선택·체크·메모·첨부 사진을 모두 비울까요?'+(part==='애자련'?' 회선별 피뢰기·아킹혼·링 선택도 함께 비웁니다.':'')+'\n관리대장 저장을 눌러야 반영되며, 이전 기록은 유지됩니다.','초기화'))return;
   clearEditorFields();resetPending=true;dirty=true;if(part==='철탑 기본정보'){fillLineConductor(part);preview();}
   $('choiceInput').required=false;
@@ -333,7 +332,17 @@ $('recordForm').addEventListener('click',event=>{
   if(checked){input.checked=false;input.dispatchEvent(new Event('input',{bubbles:true}));}
 });
 $('closeEditor').onclick=closeEditor;$('editor').addEventListener('cancel',e=>{e.preventDefault();void closeEditor();});$('recordForm').oninput=e=>{if(e.target.id==='lineConductorCount'){updateLineConductorStatus();preview();return;}resetPending=false;restoreRequiredFields();if(part==='철탑 기본정보')updateLineConductorStatus();$('resetStatus').textContent='';dirty=true;preview();};
-$('recordForm').onsubmit=async e=>{e.preventDefault();if(processing)return toast('사진을 처리하는 중입니다. 잠시만 기다려주세요.');if(saving||savingLineConductor)return;if(lineConductorChanged())return toast('도체 구성은 먼저 ‘선로 전체에 도체 저장’으로 저장해주세요.');if(resetPending)return saveResetRecord();const choice=$('choiceInput').value,balls=readBallInput(),ballCount=balls.ballCount;if(part==='항공구'&&ballCount!==undefined&&(!Number.isInteger(ballCount)||ballCount<0||ballCount>100))return toast('항공구 총수는 0~100개로 입력해주세요.');if(part==='항공구'&&balls.ballCircuits&&!M.validBallCircuits(balls.ballCircuits,ballCount))return toast('각 회선의 개수와 색상을 확인해주세요.');if(!['애자련','항공등','피뢰기'].includes(part)&&!M.checklistFields[part]&&M.CHOICES[part]&&!M.CHOICES[part].includes(choice))return toast('항목을 선택해주세요.');const insulator=readInsulator(),groundWires=selected('groundCount')?readGround():undefined;if(part==='애자련'&&!M.validStrings(insulator))return toast('애자련 형태와 배치를 확인해주세요.');if(part==='가공지선'&&groundWires&&!M.validGround(groundWires))return toast('가공지선 조수와 종류를 선택해주세요.');if(part==='철탑 기본정보'&&!readTower().towerType&&!readTower().towerHeight&&!readTower().towerCircuitCount&&!readTower().towerPaintColor)return toast('철탑 기본정보를 한 항목 이상 입력해주세요.');if(part==='철탑 기본정보'){const {pairedLines}=readTower();if(pairedLines?.upper&&pairedLines.upper===pairedLines.lower)return toast('상부와 하부에 서로 다른 선로명을 입력해주세요.');}const dates=part==='애자련'?readInsulatorDates():{};if((dates.suspensionDate&&!M.validInsulatorDates({supply:dates.suspensionDate}))||(dates.insulatorDates&&!M.validInsulatorDates(dates.insulatorDates)))return toast('애자 연월은 2020.5 또는 2020 형식으로 입력해주세요. 월은 1~12입니다.');if((dates.suspensionMaker&&!M.validInsulatorKinds({supply:dates.suspensionMaker}))||(dates.insulatorMakers&&!M.validInsulatorKinds(dates.insulatorMakers)))return toast('애자 제조사는 60자 이내로 입력해주세요.');const lampUnits=readLamps(),insulatorDiscs=Number($('insulatorDiscs').value)||undefined;const spacerCount=part==='스페이서'?optionalCount('spacerCount'):undefined;if(part==='스페이서'&&(!Number.isSafeInteger(spacerCount)||spacerCount<0))return toast('스페이서 개수를 0 이상의 정수로 입력해주세요.');const record={id:crypto.randomUUID(),lineId,tower,part,...(M.sharedPart(part)?{}:{circuit}),...(part==='추락방지장치'?{fallProtectionPositions:readPartChecklist('fallPositions')}:{}),status:'등록',note:$('noteInput').value.trim(),land:part==='부지'?[...$('landOptions').querySelectorAll('input:checked')].map(x=>x.value):[],photos:[...photos],photoPositions:[...photoPositions],photoAppliedAt:[...photoAppliedAt],createdAt:new Date().toISOString(),...(part==='항공구'?balls:part==='항공등'?{lampUnits}:part==='애자련'?{...insulator,...dates,insulatorDiscs,arcFittings:latest('애자련')?.arcFittings,...supportCounts()}:part==='S.B 댐퍼'?readDamperCounts():part==='스페이서'?{spacerCount}:M.checklistFields[part]?{[M.checklistFields[part]]:readPartChecklist()}:part==='피뢰기'?readArrester():part==='가공지선'?{groundWires,...readGroundCounts(),opgwBoxInstalled:$('opgwBoxInstalled').checked}:part==='철탑 기본정보'?readTower():{})};const arrester=arresterRecordForSave(record);if(!await confirmSave(line().name+(M.sharedPart(part)?'':' #'+circuit)+' / '+tower+'호 / '+equipmentName(part)+' / '+M.label(record,circuitLayouts[record?.lineId])+(arrester?' / 피뢰기 '+M.label(arrester):'')))return;saving=true;$('saveRecord').disabled=true;try{await transaction('records','readwrite',tx=>{const store=tx.objectStore('records');store.add(record);if(arrester)store.add(arrester);});const newPlatePhoto=record.part==="철탑 번호찰"?record.photos.filter(src=>!latest("철탑 번호찰")?.photos.includes(src)).at(-1):undefined;records.push(record);if(arrester)records.push(arrester);dirty=false;$('editor').close();render();toast('관리대장에 저장했습니다.');if(newPlatePhoto)void readPlatePhoto(newPlatePhoto,{autoSave:true});navigator.storage?.persist?.().catch(()=>{});}catch(err){toast('저장하지 못했습니다. 저장 공간을 확인해주세요.');}finally{saving=false;$('saveRecord').disabled=false;}};
+$('recordForm').onsubmit=async e=>{e.preventDefault();if(processing)return toast('사진을 처리하는 중입니다. 잠시만 기다려주세요.');if(saving)return;if(resetPending)return saveResetRecord();
+const lineEdit=lineConductorDraft();
+const writeRecord=!lineEdit||dirty;
+const choice=$('choiceInput').value,balls=readBallInput(),ballCount=balls.ballCount;if(part==='항공구'&&ballCount!==undefined&&(!Number.isInteger(ballCount)||ballCount<0||ballCount>100))return toast('항공구 총수는 0~100개로 입력해주세요.');if(part==='항공구'&&balls.ballCircuits&&!M.validBallCircuits(balls.ballCircuits,ballCount))return toast('각 회선의 개수와 색상을 확인해주세요.');if(!['애자련','항공등','피뢰기'].includes(part)&&!M.checklistFields[part]&&M.CHOICES[part]&&!M.CHOICES[part].includes(choice))return toast('항목을 선택해주세요.');const insulator=readInsulator(),groundWires=selected('groundCount')?readGround():undefined;if(part==='애자련'&&!M.validStrings(insulator))return toast('애자련 형태와 배치를 확인해주세요.');if(part==='가공지선'&&groundWires&&!M.validGround(groundWires))return toast('가공지선 조수와 종류를 선택해주세요.');if(part==='철탑 기본정보'&&!lineEdit&&!readTower().towerType&&!readTower().towerHeight&&!readTower().towerCircuitCount&&!readTower().towerPaintColor)return toast('철탑 기본정보를 한 항목 이상 입력해주세요.');if(part==='철탑 기본정보'){const {pairedLines}=readTower();if(pairedLines?.upper&&pairedLines.upper===pairedLines.lower)return toast('상부와 하부에 서로 다른 선로명을 입력해주세요.');}const dates=part==='애자련'?readInsulatorDates():{};if((dates.suspensionDate&&!M.validInsulatorDates({supply:dates.suspensionDate}))||(dates.insulatorDates&&!M.validInsulatorDates(dates.insulatorDates)))return toast('애자 연월은 2020.5 또는 2020 형식으로 입력해주세요. 월은 1~12입니다.');if((dates.suspensionMaker&&!M.validInsulatorKinds({supply:dates.suspensionMaker}))||(dates.insulatorMakers&&!M.validInsulatorKinds(dates.insulatorMakers)))return toast('애자 제조사는 60자 이내로 입력해주세요.');const lampUnits=readLamps(),insulatorDiscs=Number($('insulatorDiscs').value)||undefined;const spacerCount=part==='스페이서'?optionalCount('spacerCount'):undefined;if(part==='스페이서'&&(!Number.isSafeInteger(spacerCount)||spacerCount<0))return toast('스페이서 개수를 0 이상의 정수로 입력해주세요.');const record={id:crypto.randomUUID(),lineId,tower,part,...(M.sharedPart(part)?{}:{circuit}),...(part==='추락방지장치'?{fallProtectionPositions:readPartChecklist('fallPositions')}:{}),status:'등록',note:$('noteInput').value.trim(),land:part==='부지'?[...$('landOptions').querySelectorAll('input:checked')].map(x=>x.value):[],photos:[...photos],photoPositions:[...photoPositions],photoAppliedAt:[...photoAppliedAt],createdAt:new Date().toISOString(),...(part==='항공구'?balls:part==='항공등'?{lampUnits}:part==='애자련'?{...insulator,...dates,insulatorDiscs,arcFittings:latest('애자련')?.arcFittings,...supportCounts()}:part==='S.B 댐퍼'?readDamperCounts():part==='스페이서'?{spacerCount}:M.checklistFields[part]?{[M.checklistFields[part]]:readPartChecklist()}:part==='피뢰기'?readArrester():part==='가공지선'?{groundWires,...readGroundCounts(),opgwBoxInstalled:$('opgwBoxInstalled').checked}:part==='철탑 기본정보'?readTower():{})};const arrester=arresterRecordForSave(record);
+const mainSummary=writeRecord?line().name+(M.sharedPart(part)?'':' #'+circuit)+' / '+tower+'호 / '+equipmentName(part)+' / '+M.label(record,circuitLayouts[record?.lineId])+(arrester?' / 피뢰기 '+M.label(arrester):''):'';
+const lineSummary=lineEdit?line().name+' 선로 전체 / 도체 구성: '+(M.conductorLabel(lineEdit.count)||'미지정'):'';
+if(!await confirmSave([mainSummary,lineSummary].filter(Boolean).join('\n')))return;
+saving=true;$('saveRecord').disabled=true;
+try{
+  await saveEditorTransaction(writeRecord?[record,...(arrester?[arrester]:[])]:[],lineEdit);
+const newPlatePhoto=record.part==="철탑 번호찰"?record.photos.filter(src=>!latest("철탑 번호찰")?.photos.includes(src)).at(-1):undefined;if(writeRecord){records.push(record);if(arrester)records.push(arrester);}dirty=false;$('editor').close();render();toast(lineEdit?'선로 전체에 도체 구성을 저장했습니다.':'관리대장에 저장했습니다.');if(newPlatePhoto)void readPlatePhoto(newPlatePhoto,{autoSave:true});navigator.storage?.persist?.().catch(()=>{});}catch(err){toast('저장하지 못했습니다. 저장 공간을 확인해주세요.');}finally{saving=false;$('saveRecord').disabled=false;}};
 $('back').onclick=()=>show('listView');$('linesBack').onclick=()=>show('linesView');$('search').oninput=filterTowerGrid;$('settingsBtn').onclick=()=>{if(current!=='settingsView')previous=current;show('settingsView');};$('settingsBack').onclick=()=>show(previous);
 $('appVersion').textContent='v'+APP_VERSION;
 $('versionLines').textContent='선로 '+M.LINES.length+'개 · 철탑 '+M.LINES.reduce((total,l)=>total+(l.total??l.count),0)+'기';
@@ -1096,31 +1105,31 @@ function mergeLineConductors(tx,values,keepExisting){
 function lineConductorChanged(){
   return part==='철탑 기본정보'&&$('lineConductorCount').value!==String(lineConductors[lineId]?.count??'');
 }
+function lineConductorDraft(){
+  if(!lineConductorChanged())return;
+  const count=Number($('lineConductorCount').value)||null;
+  if(count===null||[1,2,4].includes(count))return {lineId,count};
+}
+async function saveEditorTransaction(rows,lineEdit){
+  const updates=lineEdit?{[lineEdit.lineId]:{count:lineEdit.count,at:new Date().toISOString()}}:null;
+  const stores=[...(rows.length?['records']:[]),...(updates?['meta']:[])];
+  await transaction(stores,'readwrite',tx=>{
+    if(rows.length){const store=tx.objectStore('records');for(const row of rows)store.add(row);}
+    if(updates)mergeLineConductors(tx,updates,false);
+  });
+  if(updates)lineConductors={...lineConductors,...updates};
+}
 function updateLineConductorStatus(){
   const label=M.conductorLabel(lineConductors[lineId]?.count);
-  $('saveLineConductor').disabled=savingLineConductor||resetPending||!lineConductorChanged();
+  $('lineConductorFields').disabled=part!=='철탑 기본정보'||resetPending;
   $('lineConductorStatus').textContent=(label?'저장됨: '+label+'.':'선로 공통값 미지정. 기존 애자련 도체 기록은 그대로 유지됩니다.')+
-    (lineConductorChanged()?' 아래 버튼으로 이 선로 전체에 저장하세요.':'');
+    (lineConductorChanged()?' 관리대장 저장을 누르면 이 선로 전체에 적용됩니다.':'');
 }
 function fillLineConductor(name){
   $('lineConductorFields').disabled=name!=='철탑 기본정보';
   $('lineConductorCount').value=name==='철탑 기본정보'?String(lineConductors[lineId]?.count??''):'';
   updateLineConductorStatus();
 }
-$('saveLineConductor').onclick=async()=>{
-  if(saving||savingLineConductor||resetPending||!lineConductorChanged())return;
-  const id=lineId,count=Number($('lineConductorCount').value)||null;
-  if(count!==null&&![1,2,4].includes(count))return;
-  savingLineConductor=true;updateLineConductorStatus();
-  try{
-    if(!await confirmSave(line().name+' 선로 전체 / 도체 구성: '+(M.conductorLabel(count)||'미지정')))return;
-    const value={[id]:{count,at:new Date().toISOString()}};
-    await transaction('meta','readwrite',tx=>mergeLineConductors(tx,value,false));
-    lineConductors={...lineConductors,...value};
-    render();preview();toast('현재 선로의 도체 구성을 저장했습니다.');
-  }catch{toast('선로 도체 구성을 저장하지 못했습니다. 다시 시도해주세요.');}
-  finally{savingLineConductor=false;updateLineConductorStatus();}
-};
 
 function validVoltages(values){
   return Object.fromEntries(M.LINES.flatMap(({id})=>
