@@ -473,11 +473,12 @@ if(showTargets){
 x+='</svg>';return markerSpan(s,id)+x;
 }
 function directionalStrings(s){
-  if(!s.stringSides&&!s.conductorCount)return '';
+  if(!s.suspensionUnified&&!s.stringSides&&!s.conductorCount)return '';
   const label=conductorLabel(s.conductorCount)||'도체 구성 미확인';
-  let svg='<svg data-kind="insulator-layout" viewBox="0 0 640 180" role="img" aria-label="'+insulatorLayoutLabel(s)+'" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="180" rx="15" fill="#f0f7f6"/><text x="320" y="28" text-anchor="middle" font-size="22" font-weight="700" fill="#243d51">애자련 양측 개념도 · '+label+'</text><path d="M320 46V155" stroke="#97b5b9" stroke-width="2" stroke-dasharray="5 5"/>';
-  for(const [side,name,x] of [['supply','전원측',155],['load','부하측',485]]){
-    const n=s.stringSides?.[side];
+  const common=s.suspensionUnified&&s.insulatorType==='현수';
+  let svg='<svg data-kind="insulator-layout" viewBox="0 0 640 180" role="img" aria-label="'+insulatorLayoutLabel(s)+'" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="180" rx="15" fill="#f0f7f6"/><text x="320" y="28" text-anchor="middle" font-size="22" font-weight="700" fill="#243d51">'+(common?'현수 애자련 개념도':'애자련 양측 개념도')+' · '+label+'</text>'+(common?'':'<path d="M320 46V155" stroke="#97b5b9" stroke-width="2" stroke-dasharray="5 5"/>');
+  for(const [side,name,x] of common?[['common','현수',320]]:[['supply','전원측',155],['load','부하측',485]]){
+    const n=common?s.stringCount:s.stringSides?.[side];
     svg+='<g data-string-side="'+side+'"><text x="'+x+'" y="63" text-anchor="middle" font-size="24" font-weight="700" fill="#245261">'+name+' '+(n?n+'련':'미확인')+'</text>';
     if(n)for(let j=0;j<n;j++){
       const y=104+(j-(n-1)/2)*22;
