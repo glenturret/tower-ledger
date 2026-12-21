@@ -14,19 +14,25 @@ function activePosition(s){
 // Oblique span view. The two rails terminate at matching arms on both towers.
 const ecoSteel={shade:'#424632',base:'#657048',light:'#99a47b'};
 function markerSpan(s,id){
-  if(!s.ballCircuits&&s.ballCount===undefined)return '';
+  const hasBalls=!!s.ballCircuits||s.ballCount!==undefined;
+  const showSpacers=s.conductorCount===4&&Number.isSafeInteger(s.towerNumber)&&!!s.nextTower;
+  if(!hasBalls&&!showSpacers)return '';
   const current=s.towerNumber,start=current?current+'호':'현재 철탑';
   const end=s.nextTower||(current?(current+1)+'호':'다음 철탑');
-  const header=start+' → '+end+' 항공구';
+  const span=start+' → '+end;
+  const header=span+(showSpacers?' 구간':' 항공구');
+  const hasSpacerCount=Number.isSafeInteger(s.spanSpacerCount)&&s.spanSpacerCount>=0;
+  const spacerText='스페이서 '+(hasSpacerCount?s.spanSpacerCount.toLocaleString('ko-KR')+'개':'미등록');
+  const height=showSpacers?(hasBalls?326:280):272;
   const tower=(x,y,k,eco=false)=>`<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke-linejoin="round">
     <path d="M-21 115 -7 0 2 -7 19 108 11 115Z" fill="${eco?ecoSteel.light:'#d6e1df'}" fill-opacity=".5" stroke="${eco?ecoSteel.base:'#708b91'}"/>
     <path d="M-21 115 -7 0 11 115 M-15 74 5 40 -10 40 6 74 -21 115 M-11 42 -3 18 -7 0 M-21 115 6 74 -15 74 11 115" stroke="${eco?ecoSteel.shade:'#4c6977'}" stroke-width="2.5"/>
     <path d="M-7 0 2 -7 19 108 11 115 M0 40 9 35 M4 74 14 67" stroke="${eco?ecoSteel.base:'#829aa3'}" stroke-width="2"/>
     <path d="M-25 25 -6 9 23 3 10 17 -25 25Z M-29 47 -5 32 26 25 10 40 -29 47Z" stroke="${eco?ecoSteel.shade:'#466471'}" fill="${eco?ecoSteel.light:'#b9cbd0'}" stroke-width="2"/>
     </g>`;
-  let svg=`<svg data-kind="marker-span" viewBox="0 0 640 272" role="img" aria-label="${header} 구간 개념도" xmlns="http://www.w3.org/2000/svg">
+  let svg=`<svg data-kind="marker-span" viewBox="0 0 640 ${height}" role="img" aria-label="${header} 개념도${showSpacers?' · '+spacerText:''}" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="${id}-span-bg" x2="0" y2="1"><stop stop-color="#e4f1f4"/><stop offset="1" stop-color="#fafaf2"/></linearGradient></defs>
-    <rect width="640" height="272" rx="16" fill="url(#${id}-span-bg)"/>
+    <rect width="640" height="${height}" rx="16" fill="url(#${id}-span-bg)"/>
     <text x="20" y="32" font-size="23" font-weight="700" fill="#233f49">${header}</text>
     <path d="M20 201 Q210 174 300 184 T620 166 L620 210 H20Z" fill="#d7e5da"/>
     ${tower(544,44,.96)}`;
@@ -49,8 +55,10 @@ function markerSpan(s,id){
     summaries.push('#'+(i+1)+' '+(row.presence==='no'?'무':row.count!==undefined?row.count+'개':row.presence==='yes'?'유 · 수량 미확인':'미확인'));
   }
   const caption=!s.ballCircuits&&Number.isInteger(s.ballCount)?'기존 '+s.ballCount+'개 · 회선별 미지정':summaries.join('　　 ');
+  const spacerY=hasBalls?269:223;
+  const spacerBadge=showSpacers?`<g data-kind="span-spacer-count"><rect x="20" y="${spacerY}" width="600" height="44" rx="12" fill="#d1ece5"/><text x="35" y="${spacerY+30}" fill="#143f3d" font-size="25" font-weight="700">${spacerText}</text></g>`:'';
   return svg+(poleType(s.towerType)?'<path d="M73 61V178 M48 89L73 77L96 67" fill="none" stroke="'+(s.towerPaintColor==='친환경'?ecoSteel.base:'#647c86')+'" stroke-width="6"/>':tower(73,64,1,s.towerPaintColor==='친환경'))+`<g fill="#24414a" font-size="21" text-anchor="middle"><text x="73" y="204">${start}</text><text x="544" y="184">${end}</text></g>
-    <text x="20" y="251" fill="#24414a" font-size="21">${caption}</text></svg>`;
+    ${hasBalls?`<text x="20" y="251" fill="#24414a" font-size="21">${showSpacers?'항공구 · ':''}${caption}</text>`:''}${spacerBadge}</svg>`;
 }
 function diagram(s,id='tower',showTargets=false){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

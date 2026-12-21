@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),D=require('./dist/scene.js');
+const s={towerNumber:8,nextTower:'9호',conductorCount:4,spanSpacerCount:12,ballCircuits:[{count:1,color:'orange'},{presence:'no'}]};
+const panel=(state)=>D.diagram(state).match(/<svg data-kind="marker-span"[\s\S]*?<\/svg>/)?.[0]??'';
+assert.match(panel(s),/8호 → 9호 구간/);
+assert.match(panel(s),/스페이서 12개/);
+assert.match(panel(s),/class="marker-ball"/);
+assert.match(panel({...s,ballCircuits:undefined}),/스페이서 12개/);
+assert.match(panel({...s,spanSpacerCount:0}),/스페이서 0개/);
+assert.match(panel({...s,spanSpacerCount:undefined}),/스페이서 미등록/);
+assert.doesNotMatch(panel({...s,conductorCount:2}),/스페이서/);
+assert.match(panel({...s,towerNumber:152,nextTower:'인출측'}),/152호 → 인출측/);
+assert.equal(panel({...s,ballCircuits:undefined,nextTower:undefined}),'');
+console.log('PASS spacer count on 8→9 span with or without aviation markers, zero, missing, non-four and terminal');
