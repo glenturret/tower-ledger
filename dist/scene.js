@@ -417,7 +417,7 @@ if(['left','right'].includes(oneSide)&&(!fourCircuits||highlighted)){
   }
 }
 const arresters=Array.isArray(s.arresterCircuits)?s.arresterCircuits.filter(value=>['#1','#2'].includes(value)):[];
-if(arresters.length){
+if(arresters.length&&(!fourCircuits||highlighted)){
   const y=fourCircuits?(highlighted==='upper'?199:highlighted==='lower'?346:199):armLevels[1][0];
   for(const circuit of arresters){
     const number=Number(circuit.slice(1));
@@ -542,6 +542,18 @@ function mount(el,{interactive=false,onString}={}){
     hint.className='caption';
     hint.textContent='완금 끝 점선은 애자련 예시입니다. 애자련을 등록하면 입력한 형태와 수량이 표시됩니다.';
     el.append(hint);
+  }
+  if(s.arresterCircuits?.length){
+    const directions=s.arresterCircuits.map(circuit=>{
+      const position=[['Supply','전원측'],['Load','부하측']].filter(([key])=>s.arresterSides?.includes('arrester'+circuit.slice(1)+key)).map(([,name])=>name);
+      return circuit+' '+(position.join('·')||'방향 미지정');
+    }).join(' / ');
+    const note=document.createElement('p');
+    note.className='caption';
+    note.textContent='피뢰기: '+directions+
+      (s.towerCircuitCount===4&&!activePosition(s)?' · 상·하부 선로를 지정하면 모형에 표시됩니다.':
+        !s.circuitOneSide?' · 좌우 미지정: #1 왼쪽, #2 오른쪽에 임시 표시.':'');
+    el.append(note);
   }
   if(s.towerCircuitCount===4){
     const layout=document.createElement('div');
