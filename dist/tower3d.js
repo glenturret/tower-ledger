@@ -276,7 +276,7 @@ function buildTower(state,activePair){
       if(!four || !activePair || selected){
         // Arms are built from the bottom up, photo slots run from the top down.
         const level=2-index%3;
-        targets.push({level,points,count:state.insulatorPhotos?.[level]||0});
+        targets.push({level,points,count:state.insulatorPhotos?.[level]||0,info:state.insulatorInfoSaved});
       }
       if((!four && index===1) || (selected && index%3===1)){
         if(state.circuitOneSide) label([tip,y+2.8,0],circuit,'#194d61');
@@ -527,12 +527,13 @@ function draw(canvas,{parts,pole,targets,four},view){
     const [x,y]=points[0];
     ctx.beginPath();
     ctx.arc(x,y,buttonRadius,0,Math.PI*2);
-    ctx.fillStyle=target.count ? '#008859' : '#d63233';
+    const infoOnly=!target.count&&target.info;
+    ctx.fillStyle=target.count?'#008859':infoOnly?'#f6c744':'#d63233';
     ctx.fill();
     ctx.lineWidth=2;
     ctx.strokeStyle='#fff';
     ctx.stroke();
-    ctx.fillStyle='#fff';
+    ctx.fillStyle=infoOnly?'#352700':'#fff';
     ctx.fillText('상중하'[target.level],x,y+.5);
   }
   return hits;

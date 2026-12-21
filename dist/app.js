@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=138,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=139,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -527,11 +527,28 @@ document.querySelector('[data-ground="single"]').onclick=()=>{fillGround({count:
 
 function readLamps(){return Object.fromEntries(M.LAMP_KEYS.map(key=>[key,$(key).value]));}
 
+// Judge only the current saved equipment record, not older revisions or photo metadata.
+const pinRecordMetadata=new Set(['id','lineId','tower','part','status','createdAt','circuit','photos','photoPositions','photoAppliedAt','legacyPhotos','ignoreLegacyArc']);
+function pinHasValue(value){
+  if(typeof value==='string')return !!value.trim();
+  if(typeof value==='number')return Number.isFinite(value);
+  if(typeof value==='boolean')return true;
+  return !!value&&typeof value==='object'&&Object.values(value).some(pinHasValue);
+}
+function pinHasInfo(record){
+  return !!record&&record.status!=='초기화'&&Object.entries(record).some(([key,value])=>!pinRecordMetadata.has(key)&&pinHasValue(value));
+}
+function pinStatus(record,count=record?.photos?.length||0){
+  if(!record||record.status==='초기화')return 'empty';
+  return count?'photo':pinHasInfo(record)?'info-only':'empty';
+}
 function towerSceneState(){
-  const positions=latest('애자련')?.photoPositions || [];
+  const strings=latest('애자련');
+  const positions=strings?.status==='초기화'?[]:strings?.photoPositions||[];
   return {
     ...M.scene(scopedRecords(),lineId,tower,lineConductors[lineId]?.count),towerNumber:tower,nextTower:nextTower(),circuitOneSide:circuitLayouts[lineId],
     spanSpacerCount:hasFourConductors()?spacerRecord()?.spacerCount:undefined,
+    insulatorInfoSaved:pinHasInfo(strings),
     insulatorPhotos:insulatorSlots.map(pair=>pair.filter(key=>positions.includes(key)).length)
   };
 }
@@ -983,11 +1000,14 @@ function renderPhotoPins(){
   layer.hidden = $('togglePins').getAttribute('aria-pressed') === 'false';
   layer.replaceChildren();
   for(const name of pinParts.map(p=>p==='S.B 댐퍼'&&hasFourConductors()?'스페이서':p)){
-    const count = (name==='스페이서'?spacerRecord():latest(name))?.photos.length || 0;
+    const record=name==='스페이서'?spacerRecord():latest(name);
+    const count=record?.status==='초기화'?0:record?.photos?.length||0;
+    const status=pinStatus(record,count);
     const button = document.createElement('button');
-    button.className = 'pinButton' + (count ? '' : ' empty');
+    button.className = 'pinButton '+status;
     button.textContent = name === '항공등' ? '항공장애등' : name;
-    button.setAttribute('aria-label',equipmentName(name)+' 편집 · 사진 '+count+'장');
+    button.title=status==='photo'?'사진 '+count+'장':status==='info-only'?'정보만 등록':'미등록';
+    button.setAttribute('aria-label',equipmentName(name)+' 편집 · '+button.title);
     button.onclick = () => openEditor(name);
     layer.append(button);
   }
@@ -1021,7 +1041,7 @@ function openStringPhotos(level){
     row.className = 'pinRow';
     const title = document.createElement('strong');
     title.textContent = label;
-    if(!positions.includes(position)) title.className = 'empty';
+    title.className=pinStatus(record,Number(positions.includes(position)));
     row.append(title);
     if(images.length < 8){
       const add = document.createElement('button');

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>테스트 · 철탑 기별대장</title><link rel="stylesheet" href="style.css?v=138"></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#122d29"><meta name="apple-mobile-web-app-capable" content="yes"><title>테스트 · 철탑 기별대장</title><link rel="stylesheet" href="style.css?v=139"></head>
 <body><header><div class="brand"><span class="brandmark">⌁</span><div>철탑 기별대장<small id="versionBadge">버전 확인 중</small></div></div><button id="settingsBtn" class="quiet">설정·백업</button></header>
 <aside id="updateNotice" hidden>
   <span id="updateMessage" role="status"></span>
@@ -33,7 +33,7 @@
   <button id="openPhotoFinder" type="button">사진 찾기</button>
 </div>
 <div id="modelPanel">
-  <div class="sceneWrap"><div id="mainScene" class="elevation"></div><span class="sceneBadge">철탑 설비도</span></div><div class="pinBar"><span><i></i>사진 있음 <i class="empty"></i>미첨부</span><button class="quiet" id="togglePins" aria-pressed="true">설비 버튼 숨기기</button></div><div class="sceneToolbar"><button id="enlargeScene" type="button">크게 보기</button><span class="directionLabel">설비 이름을 누르면 편집할 수 있어요.<br>상·중·하를 누르면 사진이 열립니다.</span></div><details class="sceneInfo"><summary>설비 요약과 모형 사용법</summary><p class="caption">드래그로 회전 · 두 손가락으로 확대<br>도체와 스페이서는 예시이며 실제 수량·위치와 다를 수 있습니다. 항공구는 현재 철탑에서 다음 철탑까지의 구간에 표시합니다. 수량 없이 ‘유’만 입력하면 대표 그림 하나를 표시합니다.</p><dl id="sceneSummary" aria-label="철탑 설비 요약"></dl></details>
+  <div class="sceneWrap"><div id="mainScene" class="elevation"></div><span class="sceneBadge">철탑 설비도</span></div><div class="pinBar"><span class="pinLegend"><span><i aria-hidden="true"></i>사진 있음</span><span><i class="info-only" aria-hidden="true"></i>정보만 등록</span><span><i class="empty" aria-hidden="true"></i>미등록</span></span><button class="quiet" id="togglePins" aria-pressed="true">설비 버튼 숨기기</button></div><div class="sceneToolbar"><button id="enlargeScene" type="button">크게 보기</button><span class="directionLabel">설비 이름을 누르면 편집할 수 있어요.<br>상·중·하를 누르면 사진이 열립니다.</span></div><details class="sceneInfo"><summary>설비 요약과 모형 사용법</summary><p class="caption">드래그로 회전 · 두 손가락으로 확대<br>도체와 스페이서는 예시이며 실제 수량·위치와 다를 수 있습니다. 항공구는 현재 철탑에서 다음 철탑까지의 구간에 표시합니다. 수량 없이 ‘유’만 입력하면 대표 그림 하나를 표시합니다.</p><dl id="sceneSummary" aria-label="철탑 설비 요약"></dl></details>
   <div id="modelBasics"></div>
 </div>
 <div id="listPanel" hidden><div id="partList"></div></div>
@@ -62,7 +62,7 @@
   <div id="pinRows"></div>
   <input id="pinFile" type="file" accept="image/*" hidden>
 </dialog>
-<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=138"></script><script src="three.min.js?v=138"></script><script src="steel.js?v=138"></script><script src="tower3d.js?v=138"></script><script src="scene.js?v=138"></script><script src="plate-ocr.js?v=138"></script><script src="app.js?v=138"></script><script>
+<dialog id="photoFinder"><div class="sheethead"><div><div id="photoFinderTower" class="eyebrow"></div><h2>철탑 사진 찾기</h2></div><button id="closePhotoFinder" type="button" class="quiet">닫기</button></div><label>사진 검색<input id="photoSearch" type="search" placeholder="OPGW, 제어함, A각, 애자련…" enterkeyhint="search"></label><p id="photoFinderSummary" class="caption" aria-live="polite"></p><div id="photoFinderResults" class="photoFinderList"></div></dialog><dialog id="photoViewer"><div class="sheethead"><strong id="photoViewerTitle">사진 보기</strong><button id="closePhotoViewer" type="button" class="quiet">닫기</button></div><img id="photoViewerImage" alt="선택한 설비 사진"><p id="photoViewerCaption" class="caption"></p></dialog><dialog id="confirmDialog"><form method="dialog" id="confirmForm"><h2 id="confirmTitle">확인</h2><p id="confirmMessage"></p><div class="confirmActions"><button type="submit" value="cancel">취소</button><button type="submit" id="acceptConfirm" class="primary" value="accept">확인</button></div></form></dialog><div id="toast" role="status" aria-live="polite" hidden></div><script src="model.js?v=139"></script><script src="three.min.js?v=139"></script><script src="steel.js?v=139"></script><script src="tower3d.js?v=139"></script><script src="scene.js?v=139"></script><script src="plate-ocr.js?v=139"></script><script src="app.js?v=139"></script><script>
 (()=>{
   const panel=document.getElementById('skyDialog');
   const button=document.getElementById('skyOpen');
@@ -106,7 +106,7 @@
       watchId=navigator.geolocation.watchPosition(success,error,options);
       return frame.stopLedgerWatch;
     };
-    frame.src='skyview.html?v=138';
+    frame.src='skyview.html?v=139';
     panel.append(frame);
     panel.showModal();
     document.documentElement.classList.add('sky-active');

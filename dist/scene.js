@@ -465,7 +465,8 @@ if(showTargets){
   armLevels.forEach(([y,width],index)=>{
     if(highlighted && highlighted!==(index<3?'upper':'lower')) return;
     const level=index%3;
-    const color=s.insulatorPhotos?.[level] ? '#008859' : '#d63233';
+    const color=s.insulatorPhotos?.[level]?'#008859':s.insulatorInfoSaved?'#f6c744':'#d63233';
+    const lettering=color==='#f6c744'?'#352700':'white';
     for(const sign of [-1,1]){
       const tip=320+sign*width;
       const length=s.insulatorType && count ? 48*stringScale : 0;
@@ -474,7 +475,7 @@ if(showTargets){
       const endY=y+(s.insulatorType==='현수'?length:0);
       x+='<g data-level="'+level+'" style="cursor:pointer"><path d="M'+(tip-reach)+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="56" vector-effect="non-scaling-stroke" stroke-linecap="round"/>';
       x+='<circle cx="'+tip+'" cy="'+y+'" r="'+buttonRadius+'" fill="'+color+'" stroke="white" stroke-width="4"/>';
-      x+='<text x="'+tip+'" y="'+y+'" text-anchor="middle" dy=".35em" fill="white" font-size="'+(buttonRadius+2)+'" font-weight="bold" style="stroke:none" pointer-events="none">'+'상중하'[level]+'</text></g>';
+      x+='<text x="'+tip+'" y="'+y+'" text-anchor="middle" dy=".35em" fill="'+lettering+'" font-size="'+(buttonRadius+2)+'" font-weight="bold" style="stroke:none" pointer-events="none">'+'상중하'[level]+'</text></g>';
     }
   });
 }

@@ -265,3 +265,7 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .towerFieldTools button{min-width:0;min-height:44px;padding:5px 3px;font-size:13px;border-radius:8px}
 .towerFieldTools button:disabled{cursor:default}
 #towerNavNumber{min-width:4em;text-align:center;font-size:14px;font-weight:700}
+
+.pinLegend{display:flex;flex-wrap:wrap;gap:2px 7px}
+.pinLegend>span{white-space:nowrap}
+.pinBar .info-only,.pinButton.info-only::before,.pinRow strong.info-only::before{background:#f6c744;box-shadow:inset 0 0 0 1px #876500}
