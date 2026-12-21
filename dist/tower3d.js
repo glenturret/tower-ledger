@@ -10,6 +10,7 @@ const legs = [[-1,1,'A'],[-1,-1,'B'],[1,-1,'C'],[1,1,'D']];
 function buildTower(state,activePair){
   const parts = [];
   const targets = [];
+  const lamps = [];
   const steel = ['#283f51','#60798a','#d6e4eb'];
   const eco = ['#343c24','#718153','#c3cd9e'];
   const orange = ['#94351e','#ed5827','#ffb179'];
@@ -339,17 +340,19 @@ function buildTower(state,activePair){
       if(number)label([tip[0]+sign*7,tip[1]+5,0],number+' '+ground[side],'#284752');
     }
     for(const [level,y] of [['upper',89],['lower',26]]){
-      const intensity = state.lampUnits?.[level+(sign>0?'Supply':'Load')];
-      if(!intensity || intensity==='미설치') continue;
+      const key=level+(sign>0?'Supply':'Load');
+      const intensity=state.lampUnits?.[key];
+      if(!['고광도','중광도','저광도'].includes(intensity))continue;
       const z = sign*radius(y);
       beam([0,y,z],[0,y+2,z],.5,steel);
-      beam([0,y+2,z],[0,y+3,z],1.9,intensity==='고광도'?white:orange);
+      beam([0,y+2,z],[0,y+3,z],1.9,steel);
+      lamps.push({key,intensity,point:[0,y+2.7,z]});
     }
   }
-  return {parts,pole,targets,four};
+  return {parts,pole,targets,four,lamps};
 }
 
-function draw(canvas,{parts,pole,targets,four},view){
+function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if(!width || !height) return [];
   const ratio = Math.min(devicePixelRatio || 1,3);
@@ -361,11 +364,16 @@ function draw(canvas,{parts,pole,targets,four},view){
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,width,height);
   const sky=ctx.createLinearGradient(0,0,0,height);
-  sky.addColorStop(0,'#96bfdc');
-  sky.addColorStop(.69,'#f3f7f5');
-  sky.addColorStop(1,'#c3d2b5');
+  sky.addColorStop(0,'#081324');
+  sky.addColorStop(.65,'#253d60');
+  sky.addColorStop(1,'#637687');
   ctx.fillStyle=sky;
   ctx.fillRect(0,0,width,height);
+  for(let i=0;i<31;i++){
+    const x=width*((i*73+19)%101)/101,y=height*(.025+((i*37+9)%97)/270);
+    ctx.fillStyle=i%5===0?'#e2edfed0':'#adcae870';
+    ctx.fillRect(x,y,i%5===0?2:1,i%5===0?2:1);
+  }
   ctx.lineCap = 'round';
   const yaw = view.yaw*degrees, pitch = view.pitch*degrees;
   const cx = Math.cos(yaw), sx = Math.sin(yaw), cy = Math.cos(pitch), sy = Math.sin(pitch);
@@ -378,6 +386,7 @@ function draw(canvas,{parts,pole,targets,four},view){
     return [width*(.5+view.panX)+across*factor,
             height*(.49+view.panY)+(forward*sy-(y-50)*cy)*factor,depth,factor];
   }
+  positionLamps?.(lamps.map(lamp=>({...lamp,xy:project(lamp.point).slice(0,2)})));
   function path(points){
     ctx.beginPath();
     for(const [x,y] of points) ctx.lineTo(x,y);
@@ -385,7 +394,7 @@ function draw(canvas,{parts,pole,targets,four},view){
   const baseY=project([0,0,0])[1];
   const horizon=baseY-scale*(10+view.pitch*.55);
   const noise=x=>Math.sin(x*2.4)+.55*Math.sin(5*x)+.27*Math.cos(11*x)+.14*Math.sin(29*x)+.06*Math.cos(71*x);
-  for(const [i,color] of ['#a6bcc5','#78959a','#516f69','#586d45'].entries()){
+  for(const [i,color] of ['#435871','#354d61','#293f50','#233b42'].entries()){
     ctx.beginPath();
     ctx.moveTo(0,height);
     for(let x=0;x<=width+1;x++){
@@ -397,16 +406,16 @@ function draw(canvas,{parts,pole,targets,four},view){
     ctx.fill();
   }
   const meadow=ctx.createLinearGradient(0,horizon+scale*7,0,baseY+scale*9);
-  meadow.addColorStop(0,'#76844e00');
-  meadow.addColorStop(.42,'#869457');
-  meadow.addColorStop(1,'#a7a36c');
+  meadow.addColorStop(0,'#364c5000');
+  meadow.addColorStop(.42,'#354c50');
+  meadow.addColorStop(1,'#455658');
   ctx.fillStyle=meadow;
   ctx.fillRect(0,horizon+scale*7,width,height);
   let seed=42;
   function random(){seed=seed*16807%2147483647;return seed/2147483647}
   for(let i=0;i<2800;i++){
     const x=random()*width,y=baseY+(random()*23-7)*scale;
-    ctx.fillStyle=i%2?'#26361d33':'#fff3ac35';
+    ctx.fillStyle=i%2?'#26361d33':'#c5d8ec28';
     ctx.fillRect(x,y,random()*scale,.75);
   }
   const gpu=root.renderSteel?.(ctx,parts,view,scale,width,height);
@@ -422,7 +431,7 @@ function draw(canvas,{parts,pole,targets,four},view){
     ctx.fill();
   }
 
-  groundCircle(0,0,23.5,'#c4d8c8');
+  groundCircle(0,0,23.5,'#5c7174');
   ctx.save();
   ctx.clip();
   if(!pole){
@@ -555,6 +564,7 @@ function mount(onString){
     </div>
     <div class="pinFrame">
       <canvas tabindex="0" role="img" aria-label="철탑 3D 모형. 방향키로 회전, 더하기와 빼기로 확대 축소, Home으로 초기화"></canvas>
+      <div class="aviationLightLayer" aria-hidden="true"></div>
       <div class="frontView" hidden></div>
     </div>
     <div class="viewTools">
@@ -566,6 +576,18 @@ function mount(onString){
     </div>`;
   const canvas = element.querySelector('canvas');
   const front = element.querySelector('.frontView');
+  const lightLayer=element.querySelector('.aviationLightLayer');
+  let lightNodes=new Map();
+  // CSS pulses only the four possible lamp elements, never the entire canvas.
+  function placeLights(lamps){
+    for(const {key,xy:[x,y]} of lamps){
+      const node=lightNodes.get(key);
+      if(!node)continue;
+      node.style.left=x+'px';
+      node.style.top=y+'px';
+      node.hidden=x<0||y<0||x>canvas.clientWidth||y>canvas.clientHeight;
+    }
+  }
   const tools = element.querySelector('.viewTools');
   const angle = element.querySelector('.viewAngle');
   const [orbitButton,frontButton] = element.querySelectorAll('.viewSwitch button');
@@ -581,7 +603,7 @@ function mount(onString){
     if(frame || view.flat || !model) return;
     frame = requestAnimationFrame(()=>{
       frame = null;
-      hits=draw(canvas,model,view);
+      hits=draw(canvas,model,view,placeLights);
     });
   }
   new ResizeObserver(schedule).observe(canvas);
@@ -594,7 +616,7 @@ function mount(onString){
     view.panX = clamp(view.panX,-limit*.6,limit*.6);
     view.panY = clamp(view.panY,-limit,limit);
     if(next.flat!==undefined){
-      canvas.hidden = tools.hidden = view.flat;
+      canvas.hidden = tools.hidden = lightLayer.hidden = view.flat;
       front.hidden = !view.flat;
       orbitButton.setAttribute('aria-pressed',String(!view.flat));
       frontButton.setAttribute('aria-pressed',String(view.flat));
@@ -685,6 +707,14 @@ function mount(onString){
     reset:()=>setView(initial),
     update(state,activePair,diagram){
       model = buildTower(state,activePair);
+      lightNodes=new Map(model.lamps.map(({key,intensity})=>{
+        const node=document.createElement('i');
+        node.className='aviationLight aviationPulse '+(intensity==='고광도'?'whiteLamp':'warmLamp');
+        node.dataset.lamp=key;
+        node.hidden=true;
+        return [key,node];
+      }));
+      lightLayer.replaceChildren(...lightNodes.values());
       front.replaceChildren(diagram);
       setView(view);
     }
