@@ -26,13 +26,14 @@ for(const pair of ['upper','lower'])assert.equal(ribs({...state,towerCircuitCoun
 assert.equal(ribs(M.scene([],id,1)).length,0);
 const block=app.slice(app.indexOf(" if(current==='linesView'){")+1,app.indexOf(" if(current==='listView'){"));
 const make=()=>({children:[],append(...nodes){this.children.push(...nodes);},setAttribute(){}});
-function render(records){
+function render(records,lineConductors={}){
  const out=[];
- vm.runInNewContext('(function(){'+block+'})()', {M,records,current:'linesView',isLedgerRecord:r=>r.part!=='진입로',
+ vm.runInNewContext('(function(){'+block+'})()', {M,records,lineConductors,current:'linesView',isLedgerRecord:r=>r.part!=='진입로',
  document:{createDocumentFragment:make,createElement:make},$:()=>({replaceChildren(f){out.push(...f.children.map(x=>x.children[0].textContent));}})});
  return out;
 }
 const baseline=render([]);
 assert.deepEqual(render([record]),['의령-하동화력',...baseline.filter(n=>n!=='의령-하동화력')]);
 assert.deepEqual(render([{...record,part:'진입로'}]),baseline);
+assert.deepEqual(render([], {[id]:{count:4,at:record.createdAt}}),['의령-하동화력',...baseline.filter(n=>n!=='의령-하동화력')]);
 console.log('PASS: #1 supply editor data, JSON reload, SVG and 3D with or without assigned side; recent line first only after record');
