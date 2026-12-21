@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=142,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=143,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -345,6 +345,27 @@ try{
   await saveEditorTransaction(writeRecord?[record,...(arrester?[arrester]:[])]:[],lineEdit);
 const newPlatePhoto=record.part==="철탑 번호찰"?record.photos.filter(src=>!latest("철탑 번호찰")?.photos.includes(src)).at(-1):undefined;if(writeRecord){records.push(record);if(arrester)records.push(arrester);}dirty=false;$('editor').close();render();toast(lineEdit?'선로 전체에 도체 구성을 저장했습니다.':'관리대장에 저장했습니다.');if(newPlatePhoto)void readPlatePhoto(newPlatePhoto,{autoSave:true});navigator.storage?.persist?.().catch(()=>{});}catch(err){toast('저장하지 못했습니다. 저장 공간을 확인해주세요.');}finally{saving=false;$('saveRecord').disabled=false;}};
 $('back').onclick=()=>show('listView');$('linesBack').onclick=()=>show('linesView');$('search').oninput=filterTowerGrid;$('settingsBtn').onclick=()=>{if(current!=='settingsView')previous=current;show('settingsView');};$('settingsBack').onclick=()=>show(previous);
+// Personal notes stay on this browser and are never used for equipment or safety decisions.
+const fieldNotesKey='tower-ledger:personal-field-notes:v1';
+const fieldNotesInput=$('fieldNotesInput'),fieldNotesSave=$('fieldNotesSave'),fieldNotesStatus=$('fieldNotesStatus');
+let savedFieldNotes='';
+try{savedFieldNotes=localStorage.getItem(fieldNotesKey)||'';fieldNotesInput.value=savedFieldNotes;}catch{
+  fieldNotesStatus.textContent='브라우저에서 메모를 불러올 수 없습니다.';
+}
+const fieldNotesDirty=()=>fieldNotesInput.value!==savedFieldNotes;
+fieldNotesInput.oninput=()=>{fieldNotesSave.disabled=!fieldNotesDirty();};
+fieldNotesSave.onclick=async()=>{
+  const draft=fieldNotesInput.value;
+  if(!fieldNotesDirty())return;
+  fieldNotesSave.disabled=true;
+  try{
+    if(!draft.trim()&&!await ask('참고 메모 비우기','이 브라우저에 저장한 메모를 모두 지울까요?','지우기'))return;
+    localStorage.setItem(fieldNotesKey,draft);
+    savedFieldNotes=draft;
+    fieldNotesStatus.textContent='이 브라우저에 저장했습니다. 전체 기록 백업에는 포함되지 않습니다.';
+  }catch{fieldNotesStatus.textContent='메모를 저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.';}
+  finally{fieldNotesSave.disabled=!fieldNotesDirty();}
+};
 $('appVersion').textContent='v'+APP_VERSION;
 $('versionLines').textContent='선로 '+M.LINES.length+'개 · 철탑 '+M.LINES.reduce((total,l)=>total+(l.total??l.count),0)+'기';
 const versionBadge=$('versionBadge');
@@ -358,7 +379,7 @@ function offerUpdate(manual=false){
   const url=new URL(location.href);
   // The CDN may briefly serve the previous HTML even after version.json changes.
   const retry=Number(url.searchParams.get('appVersion'))===availableVersion && url.searchParams.has('refresh');
-  const busy=$('importFile').files.length||noteDrafts.size||pendingNotes.size||processing||saving||plateOcrBusy||
+  const busy=$('importFile').files.length||fieldNotesDirty()||noteDrafts.size||pendingNotes.size||processing||saving||plateOcrBusy||
     $('lineVoltage').disabled||$('leftCircuit').disabled||document.querySelector('dialog[open]');
   if(!busy && !document.hidden && (manual || (current==='linesView'&&!retry))){
     url.searchParams.set('appVersion',availableVersion);
