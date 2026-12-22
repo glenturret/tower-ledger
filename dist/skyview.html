@@ -66,7 +66,8 @@ aside{justify-items:end}
 #esriMap .maplibregl-ctrl-attrib{max-width:calc(100vw - 34px);color:#1c3c35}
 #locationStatus{max-width:min(230px,72vw);margin:0;padding:7px 9px;border-radius:8px;background:white;color:#153b33;font-size:13px;box-shadow:0 1px 7px #0003}
 #locationStatus:empty{display:none}
-.my-location-dot{display:block;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#176cff;box-shadow:0 0 0 3px #176cff55;box-sizing:border-box;pointer-events:none}
+.my-location-dot{position:relative;display:block;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#f04438;box-shadow:0 1px 5px #0008;box-sizing:border-box;pointer-events:none}
+.my-location-course{position:absolute;left:50%;top:-16px;transform:translateX(-50%);line-height:0;filter:drop-shadow(0 1px 2px #0009)}
 .tower-pin{position:relative;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;touch-action:manipulation}
 .tower-pin::before{content:"";width:12px;height:12px;border:2px solid white;border-radius:50%;background:#08765c;box-shadow:0 1px 4px #123a35aa;box-sizing:border-box}
 .tower-pin-number{position:absolute;left:23px;top:50%;transform:translateY(-50%);padding:1px 3px;border-radius:4px;background:#163c33ea;color:white;font:700 10px/12px system-ui,sans-serif;white-space:nowrap}
@@ -202,7 +203,7 @@ aside{justify-items:end}
 <script src="sky-coord-backup.js"></script>
 <script src="sky-locations.js?v=121"></script>
 <script src="sky-trails.js?v=121"></script>
-<script src="sky-providers.js?v=133"></script>
+<script src="sky-providers.js?v=145"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({

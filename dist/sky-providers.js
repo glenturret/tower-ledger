@@ -289,6 +289,22 @@ function loadSkyScript(src,integrity) {
 }
 
 // Levels count down as the map zooms in. Do not imply street-level GPS precision for coarse fixes.
+// Course over ground, not the direction the phone is facing. Avoid guessing from GPS jitter.
+function locationCourse(fix, anchor){
+  const c=fix.coords;
+  if(!Number.isFinite(c.accuracy)||c.accuracy>50||c.speed===0)return null;
+  if(Number.isFinite(c.heading)&&c.heading>=0&&c.heading<360)return c.heading;
+  if(!anchor||fix.timestamp<=anchor.timestamp||fix.timestamp-anchor.timestamp>30000)return null;
+  const a=anchor.coords, rad=Math.PI/180;
+  const p1=a.latitude*rad,p2=c.latitude*rad,dlat=p2-p1,dlng=(c.longitude-a.longitude)*rad;
+  const hav=Math.sin(dlat/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dlng/2)**2;
+  const metres=12742000*Math.asin(Math.sqrt(Math.min(1,Math.max(0,hav))));
+  if(metres<Math.max(8,Math.hypot(a.accuracy,c.accuracy)))return null;
+  const y=Math.sin(dlng)*Math.cos(p2);
+  const x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dlng);
+  return (Math.atan2(y,x)/rad+360)%360;
+}
+
 function esriLocationLevel(accuracy){
   if(accuracy<=35)return 0;
   if(accuracy<=100)return 2;
@@ -316,6 +332,7 @@ function setupProviders(lines) {
   const north=el('mapNorth'), northArrow=el('mapNorthArrow');
   function showBearing(value){
     northArrow.style.transform='rotate('+(-value)+'deg)';
+    paintLocationCourse(value);
     north.setAttribute('aria-label','북쪽 위로 돌리기 · 지도 방향 '+Math.round((value+360)%360)+'도');
   }
   north.onclick=()=>engines[active]?.north?.();
@@ -369,7 +386,7 @@ function setupProviders(lines) {
     }else engines[id].show(view);
     active=id;
     north.hidden=!engines[id].north;
-    if(!north.hidden)showBearing(engines[id].bearing());
+    showBearing(engines[id].bearing?.()??0);
     ui.use(engines[id]);
     if(!initialized){
       const locations=setupLocations(ui,lines);
@@ -455,7 +472,8 @@ function setupProviders(lines) {
     return kakaoReady;
   }
   const locate=el('myLocation'), locationStatus=el('locationStatus');
-  let locationMarker, locationMessageTimer, autoMoveCancelled=false;
+  let locationMarker, locationDot, headingMarker, course=null, courseAnchor;
+  let locationMessageTimer, autoMoveCancelled=false;
   const cancelAutoMove=()=>{autoMoveCancelled=true;};
   for(const id of ['map','esriMap','plus','minus','found','pick','trailMapBar','trailBox','searchModes','placeSearch','towerSearch']){
     for(const event of ['pointerdown','wheel','click','keydown']){
@@ -472,19 +490,36 @@ function setupProviders(lines) {
     ++watchEpoch;
     stopWatch?.();
     stopWatch=undefined;
+    course=null;
+    courseAnchor=undefined;
+    paintLocationCourse();
   }
   function locationPoint(fix){
     const {latitude:lat,longitude:lng,accuracy}=fix.coords;
     if(![lat,lng,accuracy].every(Number.isFinite))throw {code:2};
     return {point:{lat,lng},accuracy};
   }
-  function plotPosition(point){
+  function paintLocationCourse(bearing=engines[active]?.bearing?.()??0){
+    if(!headingMarker)return;
+    headingMarker.hidden=course===null;
+    locationDot.style.transform=course===null?'':'rotate('+(course-bearing)+'deg)';
+    locationDot.setAttribute('aria-label',course===null?'내 현재 위치':'내 현재 위치 및 이동 방향');
+  }
+  function plotPosition(point,fix){
+    course=locationCourse(fix,courseAnchor);
+    if(fix.coords.accuracy>50)courseAnchor=undefined;
+    else if(course!==null||!courseAnchor||fix.coords.speed===0||fix.timestamp-courseAnchor.timestamp>30000)courseAnchor=fix;
     locationMarker?.setMap(null);
-    const dot=document.createElement('span');
-    dot.className='my-location-dot';
-    dot.setAttribute('role','img');
-    dot.setAttribute('aria-label','내 현재 위치');
-    locationMarker=ui.overlay(point,dot,5);
+    locationDot=document.createElement('span');
+    locationDot.className='my-location-dot';
+    locationDot.setAttribute('role','img');
+    headingMarker=document.createElement('span');
+    headingMarker.className='my-location-course';
+    headingMarker.setAttribute('aria-hidden','true');
+    headingMarker.innerHTML='<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M7 1.5L12.5 11.5 7 9.2 1.5 11.5Z" fill="#f04438" stroke="white" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+    locationDot.append(headingMarker);
+    paintLocationCourse();
+    locationMarker=ui.overlay(point,locationDot,5);
   }
   function locationRadius(accuracy){
     return accuracy>=1000?(accuracy/1000).toFixed(1)+'km':Math.max(1,Math.round(accuracy))+'m';
@@ -508,7 +543,7 @@ function setupProviders(lines) {
         const {point,accuracy}=locationPoint(fix);
         lastFixTime=fix.timestamp;
         trails?.receive(fix);
-        plotPosition(point);
+        plotPosition(point,fix);
         if(autoMoveCancelled)refineAccuracy=null;
         if(refineAccuracy!==null&&accuracy<refineAccuracy){
           focusLocation(point,accuracy);
@@ -525,7 +560,10 @@ function setupProviders(lines) {
         stopLiveLocation();
         showLocationStatus(error.code===1?'위치 권한이 꺼져 있어요. 아이폰에서 위치 접근을 허용해 주세요.':'이 브라우저에서는 위치를 사용할 수 없어요.');
       }else{
-        showLocationStatus('GPS 신호를 기다리는 중입니다.'+(locationMarker?' 파란 점은 마지막 위치입니다.':''));
+        course=null;
+        courseAnchor=undefined;
+        paintLocationCourse();
+        showLocationStatus('GPS 신호를 기다리는 중입니다.'+(locationMarker?' 빨간 점은 마지막 위치입니다.':''));
       }
     };
     try{
@@ -581,7 +619,7 @@ function setupProviders(lines) {
       if(attempt!==locationAttempt)return;
       const {point,accuracy}=locationPoint(fix);
       lastFixTime=fix.timestamp;
-      plotPosition(point);
+      plotPosition(point,fix);
       if(!automatic||!autoMoveCancelled)focusLocation(point,accuracy);
       showLocationStatus('내 위치 · 오차 약 '+locationRadius(accuracy),true);
       mayWatch=true;
