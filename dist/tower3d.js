@@ -349,10 +349,10 @@ function buildTower(state,activePair){
       lamps.push({key,intensity,point:[0,y+2.7,z]});
     }
   }
-  return {parts,pole,targets,four,lamps};
+  return {parts,pole,targets,four,lamps,aviation:state.towerPaintColor==='항공도장'};
 }
 
-function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
+function draw(canvas,{parts,pole,targets,four,lamps=[],aviation=false},view,positionLamps){
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if(!width || !height) return [];
   const ratio = Math.min(devicePixelRatio || 1,3);
@@ -364,12 +364,12 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,width,height);
   const sky=ctx.createLinearGradient(0,0,0,height);
-  sky.addColorStop(0,'#081324');
-  sky.addColorStop(.65,'#253d60');
-  sky.addColorStop(1,'#637687');
+  sky.addColorStop(0,aviation?'#081324':'#a6d4ec');
+  sky.addColorStop(.65,aviation?'#253d60':'#d8edf4');
+  sky.addColorStop(1,aviation?'#637687':'#e9f1df');
   ctx.fillStyle=sky;
   ctx.fillRect(0,0,width,height);
-  for(let i=0;i<31;i++){
+  if(aviation)for(let i=0;i<31;i++){
     const x=width*((i*73+19)%101)/101,y=height*(.025+((i*37+9)%97)/270);
     ctx.fillStyle=i%5===0?'#e2edfed0':'#adcae870';
     ctx.fillRect(x,y,i%5===0?2:1,i%5===0?2:1);
@@ -394,7 +394,7 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
   const baseY=project([0,0,0])[1];
   const horizon=baseY-scale*(10+view.pitch*.55);
   const noise=x=>Math.sin(x*2.4)+.55*Math.sin(5*x)+.27*Math.cos(11*x)+.14*Math.sin(29*x)+.06*Math.cos(71*x);
-  for(const [i,color] of ['#435871','#354d61','#293f50','#233b42'].entries()){
+  for(const [i,color] of (aviation?['#435871','#354d61','#293f50','#233b42']:['#b5cbd2','#a1bca8','#8fae91','#7a9d77']).entries()){
     ctx.beginPath();
     ctx.moveTo(0,height);
     for(let x=0;x<=width+1;x++){
@@ -406,9 +406,9 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
     ctx.fill();
   }
   const meadow=ctx.createLinearGradient(0,horizon+scale*7,0,baseY+scale*9);
-  meadow.addColorStop(0,'#364c5000');
-  meadow.addColorStop(.42,'#354c50');
-  meadow.addColorStop(1,'#455658');
+  meadow.addColorStop(0,aviation?'#364c5000':'#819f7400');
+  meadow.addColorStop(.42,aviation?'#354c50':'#91ae82');
+  meadow.addColorStop(1,aviation?'#455658':'#c0d0a5');
   ctx.fillStyle=meadow;
   ctx.fillRect(0,horizon+scale*7,width,height);
   let seed=42;
@@ -431,7 +431,7 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
     ctx.fill();
   }
 
-  groundCircle(0,0,23.5,'#5c7174');
+  groundCircle(0,0,23.5,aviation?'#5c7174':'#9fb3a1');
   ctx.save();
   ctx.clip();
   if(!pole){
@@ -528,8 +528,7 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
   }
   const hits=[];
   // Keep the color-only buttons easy to tap even on four-circuit towers.
-  const buttonRadius = four ? clamp(scale*3.3,9,14) : 14;
-  ctx.font = 'bold '+Math.round(buttonRadius*1.05)+'px system-ui';
+  const buttonRadius = four ? clamp(scale*2.0,6,9) : 9;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for(const target of targets){
@@ -540,7 +539,7 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
     ctx.arc(x,y,buttonRadius,0,Math.PI*2);
     ctx.fillStyle=root.LedgerModel.insulatorPinStatus(target.count,target.info).color;
     ctx.fill();
-    ctx.lineWidth=2;
+    ctx.lineWidth=1.5;
     ctx.strokeStyle='#fff';
     ctx.stroke();
   }
@@ -704,6 +703,7 @@ function mount(onString){
     reset:()=>setView(initial),
     update(state,activePair,diagram){
       model = buildTower(state,activePair);
+      element.classList.toggle('nightTower',model.aviation);
       lightNodes=new Map(model.lamps.map(({key,intensity})=>{
         const node=document.createElement('i');
         node.className='aviationLight aviationPulse '+(intensity==='고광도'?'whiteLamp':'warmLamp');

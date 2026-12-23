@@ -97,7 +97,7 @@ fieldset input[type=radio]{display:inline-block;width:20px;height:20px;margin:0;
 .pinThumbs img { display:block; width:78px; height:78px; object-fit:cover }
 
 .towerViewer {
-  background:linear-gradient(#14243a,#314960 58%,#243b43);
+  background:linear-gradient(#c4e2f2,#e3eff2 58%,#c0d0a5);
   border-radius:16px;
   overflow:hidden;
 }
@@ -270,7 +270,8 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .pinLegend>span{white-space:nowrap}
 .pinBar .info-only,.pinButton.info-only::before,.pinRow strong.info-only::before{background:#f6c744;box-shadow:inset 0 0 0 1px #876500}
 
-.towerViewer .viewAngle {color:#e9f4ff}
+.towerViewer.nightTower {background:linear-gradient(#14243a,#314960 58%,#243b43)}
+.towerViewer.nightTower .viewAngle {color:#e9f4ff}
 .nightElevation .nightTerrain {filter:brightness(.47) saturate(.72)}
 .aviationLightLayer {position:absolute;inset:0;pointer-events:none}
 .aviationPulse {animation:aviationPulse 2.4s ease-in-out infinite}
@@ -278,6 +279,7 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .warmLamp {--lamp-color:#ff542f;--lamp-glow:#ff6539;--lamp-center:#ffe2b0}
 .aviationLight {position:absolute;width:14px;height:14px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--lamp-center) 28%,var(--lamp-color) 65%);box-shadow:0 0 8px 4px var(--lamp-glow),0 0 19px 7px var(--lamp-glow),0 0 34px 8px var(--lamp-glow)}
 .aviationLight.warmLamp {width:12px;height:12px}
+.dayElevation .aviationHalo {opacity:.12;filter:blur(4px)}
 .nightElevation .aviationHalo {opacity:.37;filter:blur(5px)}
 .nightElevation .aviationLens {filter:drop-shadow(0 0 4px var(--lamp-glow)) drop-shadow(0 0 9px var(--lamp-glow))}
 @keyframes aviationPulse {0%,12%,100%{opacity:.44} 32%,59%{opacity:1} 80%{opacity:.5}}

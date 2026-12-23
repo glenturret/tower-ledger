@@ -33,7 +33,8 @@ for(const [state,color] of [
   assert.match(group,new RegExp('fill="'+color+'"'));
   assert.doesNotMatch(group,/<text/);
   assert.match(group,/role="button".*?aria-label="상단 애자련 사진/);
-  assert.match(group,/<circle/);
+  assert.match(group,/class="levelTapArea"[^>]*r="27"/);
+  assert.match(group,/class="levelDot"[^>]*r="15"/);
 }
 const css=fs.readFileSync('dist/style.css','utf8');
 assert.match(css,/\.pinButton\.info-only::before[^{}]*\{background:#f6c744/);
@@ -49,13 +50,15 @@ for(const [level,color] of [[0,'#008859'],[1,'#f6c744'],[2,'#d63233']]){
 }
 const window={LedgerModel:M};
 vm.runInNewContext(fs.readFileSync('dist/tower3d.js','utf8').replace('root.Tower3D = {mount};','root.Tower3D = {mount,buildTower,draw};'),{window,devicePixelRatio:2});
-const paints=[],texts=[];
-const canvasCtx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),fill(){if(['#008859','#f6c744','#d63233'].includes(this.fillStyle))paints.push(this.fillStyle)},fillText(s){texts.push(s)}},{get(t,k){return t[k]??(()=>{})}});
+const paints=[],texts=[],radii=[];let lastRadius;
+const canvasCtx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),arc(x,y,r){lastRadius=r},fill(){if(['#008859','#f6c744','#d63233'].includes(this.fillStyle)){paints.push(this.fillStyle);radii.push(lastRadius)}},fillText(s){texts.push(s)}},{get(t,k){return t[k]??(()=>{})}});
 const canvas={clientWidth:390,clientHeight:430,getContext:()=>canvasCtx};
 const model=window.Tower3D.buildTower({insulatorPhotos:[2,1,0]});
 const hits=window.Tower3D.draw(canvas,model,{yaw:34,pitch:9,zoom:1,panX:0,panY:0},()=>{});
 assert.deepEqual(paints.sort(),['#008859','#008859','#d63233','#d63233','#f6c744','#f6c744'].sort());
 assert.ok(!texts.some(s=>['상','중','하'].includes(s)));
+assert.deepEqual(radii,[9,9,9,9,9,9]);
+assert.match(fs.readFileSync('dist/tower3d.js','utf8'),/let nearest=28, level/);
 for(const level of [0,1,2])assert.ok(hits.some(h=>h.level===level&&h.button));
 assert.match(html,/애자련 원형 버튼[^]*?전체 등록[^]*?일부 등록[^]*?미등록/);
 console.log('PASS equipment pins unchanged; color-only phase circles on front and 3D, red none, yellow partial/info, green both, tap targets kept');

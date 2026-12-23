@@ -63,19 +63,21 @@ function markerSpan(s,id){
 function diagram(s,id='tower',showTargets=false){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const installedLamp=intensity=>['고광도','중광도','저광도'].includes(intensity);
-let x='<svg class="nightElevation" viewBox="0 0 640 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="철탑 입체 개념도"><defs><linearGradient id="'+id+'-sky" x1="0" y1="0" x2="0" y2="100%"><stop stop-color="#3d5971"/><stop offset="1" stop-color="#8096a7"/></linearGradient><linearGradient id="'+id+'-steel"><stop stop-color="#486777"/><stop offset=".5" stop-color="#9eb6bf"/><stop offset="1" stop-color="#405e6b"/></linearGradient><linearGradient id="'+id+'-glass"><stop stop-color="#619a9b"/><stop offset=".45" stop-color="#245964"/><stop offset="1" stop-color="#123c49"/></linearGradient></defs><rect width="640" height="570" rx="20" fill="url(#'+id+'-sky)"/>';
-// Night sky behind a light galvanized finish so equipment stays readable.
-x=x.replace('#3d5971','#091525').replace('#8096a7','#425c76').replace('#486777','#526773').replace('#9eb6bf','#eef4f6').replace('#405e6b','#718894');
-x+='<g fill="#dceaff" opacity=".64" aria-hidden="true">';
-for(let i=0;i<34;i++)x+='<circle cx="'+(18+(i*137)%602)+'" cy="'+(13+(i*43)%285)+'" r="'+(i%5===0?1.55:.75)+'"/>';
-x+='</g>';
+const aviation=s.towerPaintColor==='항공도장';
+let x='<svg class="'+(aviation?'nightElevation':'dayElevation')+'" viewBox="0 0 640 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="철탑 입체 개념도"><defs><linearGradient id="'+id+'-sky" x1="0" y1="0" x2="0" y2="100%"><stop stop-color="#b9dff2"/><stop offset="1" stop-color="#edf5f1"/></linearGradient><linearGradient id="'+id+'-steel"><stop stop-color="#486777"/><stop offset=".5" stop-color="#9eb6bf"/><stop offset="1" stop-color="#405e6b"/></linearGradient><linearGradient id="'+id+'-glass"><stop stop-color="#619a9b"/><stop offset=".45" stop-color="#245964"/><stop offset="1" stop-color="#123c49"/></linearGradient></defs><rect width="640" height="570" rx="20" fill="url(#'+id+'-sky)"/>';
+// Only aviation-painted towers use night scenery. Other finishes use daylight.
+if(aviation){
+  x=x.replace('#b9dff2','#091525').replace('#edf5f1','#425c76').replace('#486777','#526773').replace('#9eb6bf','#eef4f6').replace('#405e6b','#718894');
+  x+='<g data-kind="stars" fill="#dceaff" opacity=".64" aria-hidden="true">';
+  for(let i=0;i<34;i++)x+='<circle cx="'+(18+(i*137)%602)+'" cy="'+(13+(i*43)%285)+'" r="'+(i%5===0?1.55:.75)+'"/>';
+  x+='</g>';
+}
 const pole=poleType(s.towerType);
 const flanged=pole==='강관주';
 const profile=flanged ? steelPoleProfile : tubularPoleProfile;
 const poleScale=4.08;
 const poleY=height=>501-height*poleScale;
 const poleRadius=y=>profile.radius((501-y)/poleScale)*poleScale;
-const aviation=s.towerPaintColor==='항공도장';
 let paintingSteel=false;
 if(aviation){
   const stops=[];
@@ -95,7 +97,7 @@ const path=(d,c,w=2,fill='none')=>{x+='<path d="'+d+'" stroke="'+paint(c)+'" str
 const text=(xx,y,t,c='#536c77',size=20)=>{x+='<text x="'+xx+'" y="'+y+'" text-anchor="middle" fill="'+c+'" font-size="'+size+'" font-family="system-ui,sans-serif">'+esc(t)+'</text>';};
 const circle=(xx,y,r,c,cls='')=>{x+='<circle '+(cls?'class="'+cls+'"':'')+' cx="'+xx+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';};
 const terrain=(s.terrain||'').split(' · ')[0];
-x+='<g class="nightTerrain">';
+x+='<g class="'+(aviation?'nightTerrain':'dayTerrain')+'">';
 if(terrain==='산악지'){path('M0 490 L65 380 L125 446 L190 351 L290 490Z','none',0,'#dce9e2');path('M410 490 L480 375 L550 433 L596 368 L640 440 V540 H0 V500Z','none',0,'#c4dbcc');for(const xx of [45,92,540,590]){path('M'+xx+' 481 v30','#728d7e',3);path('M'+(xx-17)+' 485 L'+xx+' 446 L'+(xx+17)+' 485Z','none',0,'#83aa91');}}
 else if(terrain==='논'||terrain==='밭'){path('M0 480 H640 V570 H0Z','none',0,'#dce6c9');for(let y=495;y<565;y+=19)path('M0 '+y+' H640','#aec29b',2);for(let xx=-100;xx<800;xx+=110)path('M320 470 L'+xx+' 570','#f7f5db',5);}
 else if(terrain==='비닐하우스단지'){
@@ -472,7 +474,8 @@ if(arresters.length&&(!fourCircuits||highlighted)){
   if(!['left','right'].includes(oneSide))text(320,phaseArms[1][0]+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
 }
 if(showTargets){
-  const buttonRadius=fourCircuits ? 19 : 27;
+  const buttonRadius=fourCircuits ? 11 : 15;
+  const tapRadius=fourCircuits ? 19 : 27;
   armLevels.forEach(([y,width],index)=>{
     if(highlighted && highlighted!==(index<3?'upper':'lower')) return;
     const level=index%3;
@@ -484,7 +487,8 @@ if(showTargets){
       const endX=tip+reach;
       const endY=y+(s.insulatorType==='현수'?length:0);
       x+='<g data-level="'+level+'" role="button" tabindex="0" aria-label="'+['상단','중단','하단'][level]+' 애자련 사진 · '+label+'" style="cursor:pointer"><path d="M'+(tip-reach)+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="56" vector-effect="non-scaling-stroke" stroke-linecap="round"/>';
-      x+='<circle cx="'+tip+'" cy="'+y+'" r="'+buttonRadius+'" fill="'+color+'" stroke="white" stroke-width="4"/>';
+      x+='<circle class="levelTapArea" cx="'+tip+'" cy="'+y+'" r="'+tapRadius+'" fill="transparent" aria-hidden="true"/>';
+      x+='<circle class="levelDot" cx="'+tip+'" cy="'+y+'" r="'+buttonRadius+'" fill="'+color+'" stroke="white" stroke-width="2.5"/>';
       x+='</g>';
     }
   });
@@ -537,7 +541,7 @@ function mount(el,{interactive=false,onString}={}){
       // Compare in screen pixels so the nearest label wins regardless of SVG scale.
       let nearest=Infinity, chosen=target;
       for(const group of front.querySelectorAll('[data-level]')){
-        const box=group.querySelector('circle').getBoundingClientRect();
+        const box=group.querySelector('.levelTapArea').getBoundingClientRect();
         const distance=Math.hypot(event.clientX-box.left-box.width/2,event.clientY-box.top-box.height/2);
         if(distance<nearest && distance<=Math.max(28,box.width/2)){
           nearest=distance;
