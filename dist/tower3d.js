@@ -12,7 +12,7 @@ function buildTower(state,activePair){
   const targets = [];
   const lamps = [];
   const steel = ['#283f51','#60798a','#d6e4eb'];
-  const eco = ['#343c24','#718153','#c3cd9e'];
+  const eco = ['#769a42','#acd36e','#d9efad'];
   const orange = ['#94351e','#ed5827','#ffb179'];
   const white = ['#8297a0','#f4f7f7','#fff'];
   const glass = ['#103f47','#438982','#a5dbce'];

@@ -12,7 +12,7 @@ function activePosition(s){
   if(matches.length===1)return matches[0];
 }
 // Oblique span view. The two rails terminate at matching arms on both towers.
-const ecoSteel={shade:'#424632',base:'#657048',light:'#99a47b'};
+const ecoSteel={shade:'#769a42',base:'#acd36e',light:'#d9efad'};
 function markerSpan(s,id){
   const hasBalls=!!s.ballCircuits||s.ballCount!==undefined;
   const showSpacers=s.conductorCount===4&&Number.isSafeInteger(s.towerNumber)&&!!s.nextTower;

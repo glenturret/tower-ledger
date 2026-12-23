@@ -97,3 +97,16 @@ assert.match(specialSvg,/class="aviationHalo"[^>]*r="32"/);
 assert.equal(buildTower({...saved,specialLampUnits:{...individual,[M.SPECIAL_LAMP_KEYS[0]]:'미설치'}}).lamps.length,6);
 assert.equal(M.SPECIAL_LAMP_KEYS.length,7);
 console.log('PASS individual intensities, legacy photos, backup validation, and distinct orange-red brightness');
+
+// Eco finish is light yellow-green across all modeled views, not the old olive.
+const green={towerPaintColor:'친환경',towerNumber:1,nextTower:'2호',conductorCount:4};
+const greenSvg=S.diagram(green);
+for(const shade of ['#769a42','#acd36e','#d9efad']){
+  assert.ok(greenSvg.includes(shade));
+  assert.ok(buildTower(green).parts.some(p=>Array.isArray(p.color)&&p.color.includes(shade)));
+  assert.ok(!S.diagram({towerPaintColor:'은분'}).includes(shade));
+}
+assert.doesNotMatch(greenSvg,/#424632|#657048|#99a47b/);
+assert.match(greenSvg,/class="dayElevation"/);
+assert.match(S.diagram({towerPaintColor:'항공도장'}),/class="nightElevation"/);
+console.log('PASS light lime finish in front, span, 3D; other paint finishes unchanged');
