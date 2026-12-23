@@ -282,3 +282,7 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .nightElevation .aviationLens {filter:drop-shadow(0 0 4px var(--lamp-glow)) drop-shadow(0 0 9px var(--lamp-glow))}
 @keyframes aviationPulse {0%,12%,100%{opacity:.44} 32%,59%{opacity:1} 80%{opacity:.5}}
 @media(prefers-reduced-motion:reduce){.aviationPulse{animation:none}}
+
+/* Level button legend: color-only markers in both the model and the enlarged view. */
+.levelLegend {margin:4px 0 8px;color:var(--muted,#49616e);font-size:12px;line-height:1.5}
+.levelLegend .green{color:#008859}.levelLegend .yellow{color:#c58d00}.levelLegend .red{color:#d63233}

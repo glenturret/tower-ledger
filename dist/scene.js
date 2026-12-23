@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
+const {insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -476,17 +476,16 @@ if(showTargets){
   armLevels.forEach(([y,width],index)=>{
     if(highlighted && highlighted!==(index<3?'upper':'lower')) return;
     const level=index%3;
-    const color=s.insulatorPhotos?.[level]?'#008859':s.insulatorInfoSaved?'#f6c744':'#d63233';
-    const lettering=color==='#f6c744'?'#352700':'white';
+    const {color,label}=insulatorPinStatus(s.insulatorPhotos?.[level]||0,s.insulatorInfoSaved);
     for(const sign of [-1,1]){
       const tip=320+sign*width;
       const length=s.insulatorType && count ? 48*stringScale : 0;
       const reach=s.insulatorType==='내장'?sign*length:0;
       const endX=tip+reach;
       const endY=y+(s.insulatorType==='현수'?length:0);
-      x+='<g data-level="'+level+'" style="cursor:pointer"><path d="M'+(tip-reach)+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="56" vector-effect="non-scaling-stroke" stroke-linecap="round"/>';
+      x+='<g data-level="'+level+'" role="button" tabindex="0" aria-label="'+['상단','중단','하단'][level]+' 애자련 사진 · '+label+'" style="cursor:pointer"><path d="M'+(tip-reach)+' '+y+' L'+endX+' '+endY+'" stroke="transparent" stroke-width="56" vector-effect="non-scaling-stroke" stroke-linecap="round"/>';
       x+='<circle cx="'+tip+'" cy="'+y+'" r="'+buttonRadius+'" fill="'+color+'" stroke="white" stroke-width="4"/>';
-      x+='<text x="'+tip+'" y="'+y+'" text-anchor="middle" dy=".35em" fill="'+lettering+'" font-size="'+(buttonRadius+2)+'" font-weight="bold" style="stroke:none" pointer-events="none">'+'상중하'[level]+'</text></g>';
+      x+='</g>';
     }
   });
 }
@@ -526,6 +525,11 @@ function mount(el,{interactive=false,onString}={}){
   el.innerHTML=diagram(s,id,!!onString)+directionalStrings(s);
   if(interactive){
     const front = el.querySelector('svg:not([data-kind])');
+    front.onkeydown=event=>{
+      const target=event.target.closest('[data-level]');
+      if(!target||!['Enter',' '].includes(event.key))return;
+      event.preventDefault();onString?.(Number(target.dataset.level));
+    };
     front.onclick=event=>{
       const target=event.target.closest('[data-level]');
       if(!target) return;

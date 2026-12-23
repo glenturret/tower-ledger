@@ -527,7 +527,7 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
     ctx.fillText(part.text,x,y);
   }
   const hits=[];
-  // Keep labels readable at normal zoom, with room between the six arms on four circuits.
+  // Keep the color-only buttons easy to tap even on four-circuit towers.
   const buttonRadius = four ? clamp(scale*3.3,9,14) : 14;
   ctx.font = 'bold '+Math.round(buttonRadius*1.05)+'px system-ui';
   ctx.textAlign = 'center';
@@ -538,14 +538,11 @@ function draw(canvas,{parts,pole,targets,four,lamps=[]},view,positionLamps){
     const [x,y]=points[0];
     ctx.beginPath();
     ctx.arc(x,y,buttonRadius,0,Math.PI*2);
-    const infoOnly=!target.count&&target.info;
-    ctx.fillStyle=target.count?'#008859':infoOnly?'#f6c744':'#d63233';
+    ctx.fillStyle=root.LedgerModel.insulatorPinStatus(target.count,target.info).color;
     ctx.fill();
     ctx.lineWidth=2;
     ctx.strokeStyle='#fff';
     ctx.stroke();
-    ctx.fillStyle=infoOnly?'#352700':'#fff';
-    ctx.fillText('상중하'[target.level],x,y+.5);
   }
   return hits;
 }
@@ -684,7 +681,7 @@ function mount(onString){
     tap=null;
     const bounds=canvas.getBoundingClientRect();
     const x=event.clientX-bounds.left, y=event.clientY-bounds.top;
-    // Resolve overlapping tap regions in favour of the closest labeled button.
+    // Resolve overlapping tap regions in favour of the closest color button.
     let nearest=28, level;
     for(const point of hits){
       const distance=Math.hypot(x-point.x,y-point.y)+(point.button?0:6);
