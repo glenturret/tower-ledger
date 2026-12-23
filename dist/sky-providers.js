@@ -85,7 +85,7 @@ function kakaoEngine(container, view, ui) {
       map.setCenter(coord(center));
     },
     attach({point,content,zIndex}) {
-      const pin=content.classList.contains('tower-pin');
+      const pin=content.classList.contains('tower-pin')||(content.classList.contains('entrance-pin')&&!content.classList.contains('draft'));
       const overlay=new api.CustomOverlay({map,position:coord(point),content,
         clickable:pin,xAnchor:.5,yAnchor:.5,zIndex});
       return {remove:()=>overlay.setMap(null),raise:z=>overlay.setZIndex(z)};
@@ -135,7 +135,7 @@ function esriEngine(container,view,ui,key,report) {
     },
     destroy:()=>map.remove(),
     attach({point,content,zIndex}) {
-      const pin=content.classList.contains('tower-pin');
+      const pin=content.classList.contains('tower-pin')||(content.classList.contains('entrance-pin')&&!content.classList.contains('draft'));
       const icon=L.divIcon({html:content,className:'sky-overlay',
         iconSize:pin?[0,0]:[18,18],iconAnchor:pin?[0,0]:[9,9]});
       const marker=L.marker(point,{icon,interactive:pin,keyboard:false,
@@ -189,7 +189,7 @@ function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
     ...(enabled?{bearing:()=>-map.getBearing(),north:()=>map.setBearing(0)}:{}),
     destroy(){clearTimeout(failure);map.remove();},
     attach({point,content,zIndex}){
-      const pin=content.classList.contains('tower-pin');
+      const pin=content.classList.contains('tower-pin')||(content.classList.contains('entrance-pin')&&!content.classList.contains('draft'));
       const icon=L.divIcon({html:content,className:'sky-overlay',iconSize:pin?[0,0]:[18,18],iconAnchor:pin?[0,0]:[9,9]});
       const marker=L.marker(point,{icon,interactive:pin,keyboard:false,rotateWithView:false,zIndexOffset:zIndex*1000}).addTo(map);
       return {remove:()=>marker.remove(),raise:z=>marker.setZIndexOffset(z*1000)};
@@ -263,7 +263,7 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
     north:()=>map.resetNorth({duration:220}),
     destroy(){disposed=true;map.remove();},
     attach({point,content,zIndex}){
-      const pin=content.classList.contains('tower-pin');
+      const pin=content.classList.contains('tower-pin')||(content.classList.contains('entrance-pin')&&!content.classList.contains('draft'));
       const shell=document.createElement('div');
       shell.className='sky-native-marker';
       shell.style.pointerEvents=pin?'auto':'none';
@@ -393,7 +393,14 @@ function setupProviders(lines) {
       trails=setupTrails(ui,lines,locations,()=>{
         if(!mayWatch&&!locate.hasAttribute('aria-busy'))void locateUser(true);
         else startLiveLocation();
+      },async()=>{
+        const fix=await requestPosition({enableHighAccuracy:true,maximumAge:0,timeout:12000},false);
+        if(!Number.isFinite(fix.timestamp)||Math.abs(Date.now()-fix.timestamp)>30000)throw Error('stale GPS');
+        return locationPoint(fix);
       });
+      const towerPick=ui.onPick;
+      ui.onPick=point=>{if(!trails.pickEntrance(point))towerPick(point);};
+      locations.cancelEntrance=trails.cancelEntrance;
       locations.onSelect=trails.select;
       locations.previewOnly=trails.isBrowsing;
       locations.blockTowerOpen=()=>trails.isBusy();

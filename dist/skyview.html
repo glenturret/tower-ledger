@@ -97,6 +97,16 @@ aside{justify-items:end}
 #trailStatus{margin:4px 0;font-size:13px}
 #trailLegend{height:4px;margin:0 0 4px;border-radius:9px;background:linear-gradient(90deg,#eb3343,#ff8222,#eab308,#17a856,#12a8cf,#396af2,#8b43dc)}
 #trailMapBar{margin-top:6px;display:grid;gap:5px}
+#trailMapButtons{display:flex;gap:6px;flex-wrap:wrap}
+#entranceMode{margin:0;width:auto;padding:5px 12px;font-size:14px;min-height:44px;background:#b85413;color:white}
+#trailCardTargets #trailTargets{margin:4px 0}
+.entrance-pin{display:block;position:relative;left:50%;top:50%;transform:translate(-50%,-110%);min-width:36px;width:auto;min-height:25px;margin:0;padding:3px 5px;border:2px solid white;border-radius:7px;background:#c65e17;color:white;font:bold 11px system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 5px #0009;cursor:pointer;pointer-events:auto}
+.entrance-pin.draft{background:#f7b733;color:#352305;pointer-events:none;border-style:dashed}
+#esriMap .sky-native-marker .entrance-pin{left:0;top:0;transform:translateY(-65%)}
+#esriMap .sky-overlay .entrance-pin{position:absolute;left:0;top:0;transform:translate(-50%,-110%)}
+#entranceDraftActions{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+#entranceDraftActions button{width:auto;min-height:44px;margin:0;padding:4px 9px;font-size:13px}
+#entranceHelp{font-size:13px;margin:4px 0;color:#6d421b}
 #trailMode{margin:0;width:auto;justify-self:start;padding:5px 12px;font-size:14px;background:#dce9e4;color:#21473d;min-height:44px}
 #trailMode[aria-pressed=true]{background:#135747;color:white}
 #trailCard{padding:7px 9px;background:#fff;border:1px solid #bad3ca;border-radius:9px}
@@ -150,16 +160,22 @@ aside{justify-items:end}
     </details>
   </div>
   <div id="trailMapBar">
-    <button type="button" id="trailMode" aria-pressed="false" aria-controls="trailCard">진입로 보기</button>
+    <div id="trailMapButtons"><button type="button" id="trailMode" aria-pressed="false" aria-controls="trailCard">진입로 보기</button><button type="button" id="entranceMode" aria-controls="trailCard">입구만 등록</button></div>
     <section id="trailCard" hidden aria-label="선택한 철탑 진입로">
       <strong id="trailCardName"></strong>
+      <div id="trailCardTargets"></div>
       <p id="trailCardStatus" role="status"></p>
       <div id="trailCardActions">
         <button type="button" id="trailFit" hidden>경로 전체</button>
         <button type="button" id="trailEntrance" hidden>입구로 이동</button>
+        <button type="button" id="entryPick" hidden>지도에서 입구 찍기</button>
+        <button type="button" id="entryGps" hidden>현재 위치 입구 등록</button>
+        <button type="button" id="entryDelete" hidden>입구 삭제</button>
         <button type="button" id="trailDetails" hidden>철탑 상세</button>
-        <button type="button" id="trailAdd" hidden>진입로 등록</button>
+        <button type="button" id="trailAdd" hidden>순시로 기록</button>
       </div>
+      <p id="entranceHelp" role="status" hidden></p>
+      <div id="entranceDraftActions" hidden><button type="button" id="entrySave" disabled>입구 저장</button><button type="button" id="entryCancel">취소</button></div>
     </section>
   </div>
   <details id="trailBox">
@@ -201,9 +217,9 @@ aside{justify-items:end}
 </div>
 <script src="model.js?v=121"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=121"></script>
-<script src="sky-trails.js?v=121"></script>
-<script src="sky-providers.js?v=145"></script>
+<script src="sky-locations.js?v=151"></script>
+<script src="sky-trails.js?v=151"></script>
+<script src="sky-providers.js?v=151"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({
@@ -221,6 +237,7 @@ function setupSearch(map,locations,ensureKakao){
   const modes=document.querySelectorAll('#searchModes button');
   for(const mode of modes){
     mode.onclick=()=>{
+      locations.cancelEntrance?.();
       if(mode.getAttribute('aria-controls')!=='register')locations.cancel();
       ++searchRequest;
       clearPlaceMarker();

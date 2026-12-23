@@ -71,7 +71,7 @@ function parseLedgerTrailGPX(xml,limit){
   return {points,firstTime};
 }
 
-function setupTrails(map,lines,locations,startGps){
+function setupTrails(map,lines,locations,startGps,readEntranceGps){
   const el=id=>document.getElementById(id);
   const box=el('trailBox'), line=el('trailLine'), number=el('trailNumber'), note=el('trailStatus');
   const start=el('trailStart'), stop=el('trailStop'), save=el('trailSave'), cancel=el('trailCancel');
@@ -83,6 +83,107 @@ function setupTrails(map,lines,locations,startGps){
   let state='idle', points=[], started=0, lastGood=0, gap=false, timer, distance=0, savedDistance=0;
   let cached=[], readEpoch=0, loading=false, readFailed=false, database;
   let browse=false, endpoints=[];
+  const entryPrefix='tower-ledger:map:entrance:v1:';
+  const entries=new Map(), entryMarkers=new Map();
+  const entryMode=el('entranceMode'), entryPick=el('entryPick'), entryGps=el('entryGps'), entryDelete=el('entryDelete');
+  const entrySave=el('entrySave'), entryCancel=el('entryCancel'), entryHelp=el('entranceHelp'), entryActions=el('entranceDraftActions');
+  let entryDraft=null, draftMarker;
+  const validEntry=(p)=>p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180;
+  const entryKey=(id,n)=>JSON.stringify([id,n]);
+  function loadEntries(){
+    try{
+      for(const k of Object.keys(localStorage).filter(k=>k.startsWith(entryPrefix))){
+        try{
+          const [id,n]=JSON.parse(k.slice(entryPrefix.length)), l=lines.find(v=>v.id===id);
+          const point=JSON.parse(localStorage.getItem(k));
+          if(l&&Number.isInteger(n)&&n>=l.first&&n<=l.last&&validEntry(point))
+            entries.set(entryKey(id,n),{id,n,point:{lat:point.lat,lng:point.lng}});
+        }catch{}
+      }
+    }catch{}
+  }
+  loadEntries();
+  const manualEntry=()=>entries.get(key())?.point;
+  function refreshEntryMarkers(){
+    for(const [k,overlay] of entryMarkers){
+      const record=entries.get(k);
+      if(!browse||!record||!locations.isVisible(record.id)){overlay.setMap(null);entryMarkers.delete(k);}
+    }
+    if(!browse)return;
+    for(const [k,{id,n,point}] of entries){
+      if(entryMarkers.has(k)||!locations.isVisible(id))continue;
+      const pin=document.createElement('button');pin.type='button';pin.className='entrance-pin';
+      pin.textContent='입구 '+n;pin.title=lines.find(l=>l.id===id).name+' '+n+'호 진입로 입구';
+      pin.setAttribute('aria-label',pin.title);
+      pin.onclick=e=>{e.stopPropagation();if(state!=='idle'||entryDraft)return;selectTarget(id,n,false);map.setCenter(point);};
+      entryMarkers.set(k,map.overlay(point,pin,3));
+    }
+  }
+  function clearEntryDraft(){
+    entryDraft=null;draftMarker?.setMap(null);draftMarker=null;
+    entryHelp.hidden=true;entryHelp.textContent='';
+    entryActions.hidden=true;entrySave.disabled=true;
+    if(state==='idle')controls();
+  }
+  function setEntryPoint(point){
+    if(!entryDraft||!validEntry(point))return false;
+    entryDraft.point={lat:point.lat,lng:point.lng};
+    draftMarker?.setMap(null);
+    const pin=document.createElement('span');pin.className='entrance-pin draft';pin.textContent='입구 후보';
+    draftMarker=map.overlay(entryDraft.point,pin,4);
+    entryHelp.textContent='입구 후보 위치를 확인하고 ‘입구 저장’을 누르세요. 지도에서 다시 찍을 수 있어요.';
+    entrySave.disabled=false;
+    return true;
+  }
+  function beginEntry(gps=false){
+    if(state!=='idle'||!selected()||!number.value||!visible())return;
+    locations.cancel();
+    clearEntryDraft();browse=true;
+    entryDraft={key:key(),point:null};
+    entryHelp.hidden=false;entryActions.hidden=false;
+    entryHelp.textContent=gps?'현재 위치 확인 중…':'지도에서 진입로 입구를 터치하세요.';
+    showCard();controls();
+    if(gps){
+      const draft=entryDraft;
+      Promise.resolve().then(()=>readEntranceGps()).then(result=>{
+        if(entryDraft!==draft||draft.point)return;
+        if(!result||!validEntry(result.point)||!Number.isFinite(result.accuracy)||result.accuracy>50||result.accuracy<=0){
+          entryHelp.textContent='GPS 오차가 커요. 지도에서 직접 입구를 찍어 주세요.';return;
+        }
+        if(setEntryPoint(result.point)){
+          map.setCenter(result.point);const level=map.getLevel();if(level>4)map.zoom(level-4);
+          entryHelp.textContent='현재 위치 후보 · GPS 오차 약 '+Math.round(result.accuracy)+'m · 확인 후 입구 저장';
+        }
+      }).catch(()=>{if(entryDraft===draft&&!draft.point)entryHelp.textContent='현재 위치를 확인하지 못했어요. 지도에서 직접 입구를 찍어 주세요.';});
+    }
+  }
+  entryMode.onclick=()=>{
+    if(state!=='idle')return;
+    browse=true;draw();showCard();
+    if(!number.value)line.focus();
+    else if(!entryDraft)entryHelp.textContent='지도에서 입구를 찍거나 현재 위치를 등록하세요.';
+  };
+  entryPick.onclick=()=>beginEntry();
+  entryGps.onclick=()=>beginEntry(true);
+  entryCancel.onclick=clearEntryDraft;
+  entrySave.onclick=()=>{
+    const draft=entryDraft;
+    if(!draft?.point||draft.key!==key()||!visible())return;
+    if(entries.has(draft.key)&&!window.confirm('이 철탑의 기존 입구 위치만 새 위치로 바꿀까요?'))return;
+    try{localStorage.setItem(entryPrefix+draft.key,JSON.stringify(draft.point));}
+    catch{entryHelp.textContent='입구 위치를 저장하지 못했어요. 다시 시도해 주세요.';return;}
+    const [id,n]=JSON.parse(draft.key);
+    entryMarkers.get(draft.key)?.setMap(null);entryMarkers.delete(draft.key);
+    entries.set(draft.key,{id,n,point:draft.point});
+    clearEntryDraft();draw();showCard();
+  };
+  entryDelete.onclick=()=>{
+    if(state!=='idle'||entryDraft||!manualEntry()||!window.confirm('이 철탑의 입구 점만 삭제할까요? 순시로 경로는 유지됩니다.'))return;
+    const k=key();
+    try{localStorage.removeItem(entryPrefix+k);}catch{entryHelp.hidden=false;entryHelp.textContent='입구 삭제를 저장하지 못했어요.';return;}
+    entries.delete(k);draw();showCard();
+  };
+
   const limit=6000;
   const meters=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
   const gaps=()=>points.filter(p=>p.gap).length;
@@ -124,8 +225,8 @@ function setupTrails(map,lines,locations,startGps){
     if(epoch!==readEpoch||state!=='idle')return;
     loading=false;
     showSaved();
-    const point=cached[0]||locations.point(id,n);
-    if(center&&visible()){
+    const point=manualEntry()||cached[0]||locations.point(id,n);
+    if(center&&visible()&&!entryDraft){
       if(browse&&savedDistance)fitRoute();
       else if(point)map.setCenter(point);
     }
@@ -148,39 +249,48 @@ function setupTrails(map,lines,locations,startGps){
     else distance=graphic.distance;
     map.trail(state!=='idle'||(visible()&&(browse||box.open))?graphic.groups:[]);
     endpoints.forEach(marker=>marker.setMap(null));endpoints=[];
+    refreshEntryMarkers();
     if(state==='idle'&&browse&&visible()&&savedDistance){
-      endpoints=routeEnds().map((point,i)=>{
+      endpoints=routeEnds().flatMap((point,i)=>{
+        if(i===0&&manualEntry())return [];
         const badge=document.createElement('span');
         badge.className='trail-endpoint'+(i?' finish':'');
         badge.textContent=i?'기록 끝':'입구';
-        return map.overlay(point,badge,3);
+        return [map.overlay(point,badge,3)];
       });
     }
   }
   function showCard(){
     mode.setAttribute('aria-pressed',String(browse));
     card.hidden=!browse||state!=='idle';
-    if(card.hidden)return;
+    // Reuse the same target selector so entry and route never disagree.
+    if(card.hidden){if(el('trailTargets').parentNode!==el('trailControls'))el('trailControls').insertBefore(el('trailTargets'),note);return;}
+    if(el('trailTargets').parentNode!==el('trailCardTargets'))el('trailCardTargets').append(el('trailTargets'));
     const l=selected(), n=Number(number.value);
     el('trailCardName').textContent=l&&n?l.name+' · '+n+'호':'철탑별 진입로';
     const showRoute=!!(n&&visible()&&savedDistance&&!loading&&!readFailed);
-    fit.hidden=entrance.hidden=!showRoute;
-    details.hidden=!n;
-    add.hidden=!n||!visible()||loading||readFailed||!!savedDistance;
-    el('trailCardStatus').textContent=!n?'지도에서 철탑 점을 누르세요. 위치가 없으면 순시로 기록에서 선로·호수를 고를 수 있어요.':
+    fit.hidden=!showRoute||!!entryDraft;
+    entrance.hidden=!!entryDraft||!(showRoute||(n&&visible()&&manualEntry()));
+    entryPick.hidden=entryGps.hidden=!n||!visible()||!!entryDraft;
+    entryDelete.hidden=!manualEntry()||!visible()||!!entryDraft;
+    entryActions.hidden=!entryDraft;
+    details.hidden=!n||!!entryDraft;
+    add.hidden=!n||!visible()||loading||readFailed||!!savedDistance||!!entryDraft;
+    el('trailCardStatus').textContent=!n?'선로·철탑 번호를 선택하거나 지도에서 철탑 점을 누르세요.':
       !visible()?'이 선로가 지도에서 꺼져 있어요. 선로 표시에서 다시 켜 주세요.':
-      loading?'진입로 확인 중…':readFailed?'저장된 경로를 읽지 못했어요.':
-      savedDistance?'저장된 진입로 '+meters(savedDistance):'저장된 진입로가 없어요. GPS 기록이나 GPX로 등록할 수 있어요.';
+      loading?'입구 위치 '+(manualEntry()?'등록됨':'미등록')+' · 순시로 확인 중…':readFailed?'입구 위치 '+(manualEntry()?'등록됨':'미등록')+' · 순시로 조회 실패':
+      (manualEntry()?'입구 위치 등록됨':'입구 위치 미등록')+(savedDistance?' · 저장된 순시로 '+meters(savedDistance):' · 입구만 등록 가능');
   }
   mode.onclick=()=>{
     if(state!=='idle')return;
+    if(entryDraft)clearEntryDraft();
     browse=!browse;draw();showCard();
     if(browse)fitRoute();
   };
   fit.onclick=fitRoute;
   entrance.onclick=()=>{
-    if(!visible()||!savedDistance)return;
-    const [entry]=routeEnds();
+    if(!visible())return;
+    const entry=manualEntry()||routeEnds()[0];
     if(entry){
       map.setCenter(entry);
       const level=map.getLevel();
@@ -193,17 +303,17 @@ function setupTrails(map,lines,locations,startGps){
       parent.postMessage({type:'sky:edit',lineId:line.value,tower:Number(number.value)},location.origin);
   };
   box.addEventListener('toggle',()=>{if(state==='idle')draw();});
-  document.addEventListener('ledger:line-visibility',()=>{if(state==='idle'){draw();showCard();}});
+  document.addEventListener('ledger:line-visibility',()=>{if(state==='idle'){if(entryDraft&&!visible())clearEntryDraft();draw();showCard();}});
   function controls(){
     const idle=state==='idle';
-    mode.disabled=!idle;
+    mode.disabled=!idle;entryMode.disabled=!idle;
     showCard();
     start.hidden=!idle;
-    start.disabled=!number.value||loading||readFailed;
+    start.disabled=!number.value||loading||readFailed||!!entryDraft;
     chooseGpx.hidden=!idle;
     chooseGpx.disabled=start.disabled;
-    line.disabled=!idle;
-    number.disabled=!idle||!line.value;
+    line.disabled=!idle||!!entryDraft;
+    number.disabled=!idle||!line.value||!!entryDraft;
     stop.hidden=state!=='recording';
     save.hidden=state!=='review';
     save.disabled=!distance;
@@ -240,7 +350,7 @@ function setupTrails(map,lines,locations,startGps){
     if(state==='recording')note.textContent=message+(points.length?' · '+size():'');
   }
   start.onclick=()=>{
-    if(!selected()||!number.value||state!=='idle'||loading||readFailed)return;
+    if(!selected()||!number.value||state!=='idle'||loading||readFailed||entryDraft)return;
     points=[]; distance=0; gap=false; lastGood=0; started=Date.now();
     state='recording';
     box.open=true;
@@ -253,7 +363,7 @@ function setupTrails(map,lines,locations,startGps){
     startGps();
   };
   chooseGpx.onclick=()=>{
-    if(state==='idle'&&number.value&&!loading&&!readFailed)gpxFile.click();
+    if(state==='idle'&&number.value&&!loading&&!readFailed&&!entryDraft)gpxFile.click();
   };
   gpxFile.onchange=async ()=>{
     const file=gpxFile.files?.[0];
@@ -315,14 +425,18 @@ function setupTrails(map,lines,locations,startGps){
     else signal('GPS 신호를 다시 확인하는 중입니다.');
   });
   window.addEventListener('pagehide',interrupt);
+  function selectTarget(id,n,center=browse){
+    if(state!=='idle'||entryDraft||!lines.some(l=>l.id===id&&n>=l.first&&n<=l.last))return;
+    line.value=id; line.onchange();
+    number.value=String(n); void loadSelected(center);
+  }
   return {
-    isBusy:()=>state!=='idle',
+    isBusy:()=>state!=='idle'||!!entryDraft,
     isBrowsing:()=>browse,
-    select(id,n){
-      if(state!=='idle'||!lines.some(l=>l.id===id&&n>=l.first&&n<=l.last))return;
-      line.value=id; line.onchange();
-      number.value=String(n); void loadSelected(browse);
-    },
+    select:selectTarget,
+    pickEntrance(point){if(!entryDraft)return false;setEntryPoint(point);return true;},
+    cancelEntrance(){if(entryDraft)clearEntryDraft();},
+
     signal,
     receive(fix){
       if(state!=='recording'||document.hidden)return;
