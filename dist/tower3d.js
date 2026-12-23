@@ -339,7 +339,7 @@ function buildTower(state,activePair){
       const number=single?'':root.LedgerModel.groundCircuit(side,state.circuitOneSide);
       if(number)label([tip[0]+sign*7,tip[1]+5,0],number+' '+ground[side],'#284752');
     }
-    for(const [level,y] of [['upper',89],['lower',26]]){
+    for(const [level,y] of (state.specialAviationLayout?[]:[['upper',89],['lower',26]])){
       const key=level+(sign>0?'Supply':'Load');
       const intensity=state.lampUnits?.[key];
       if(!['고광도','중광도','저광도'].includes(intensity))continue;
@@ -347,6 +347,15 @@ function buildTower(state,activePair){
       beam([0,y,z],[0,y+2,z],.5,steel);
       beam([0,y+2,z],[0,y+3,z],1.9,steel);
       lamps.push({key,intensity,point:[0,y+2.7,z]});
+    }
+  }
+  if(state.specialAviationLayout){
+    for(const lamp of root.LedgerModel.specialAviationLamps(state)){
+      const y=[97,72,48,26][lamp.row];
+      const x=lamp.side*(radius(y)+1.4), z=radius(y);
+      beam([x,y,z],[x,y+2,z],.5,steel);
+      beam([x,y+2,z],[x,y+3,z],1.9,steel);
+      lamps.push({key:lamp.key,intensity:lamp.intensity,point:[x,y+2.7,z]});
     }
   }
   return {parts,pole,targets,four,lamps,aviation:state.towerPaintColor==='항공도장'};
@@ -706,7 +715,7 @@ function mount(onString){
       element.classList.toggle('nightTower',model.aviation);
       lightNodes=new Map(model.lamps.map(({key,intensity})=>{
         const node=document.createElement('i');
-        node.className='aviationLight aviationPulse '+(intensity==='고광도'?'whiteLamp':'warmLamp');
+        node.className='aviationLight aviationPulse '+(intensity==='미등록'?'unknownLamp':intensity==='고광도'?'whiteLamp':'warmLamp');
         node.dataset.lamp=key;
         node.hidden=true;
         return [key,node];

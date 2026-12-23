@@ -55,3 +55,26 @@ assert.match(diagram,/class="aviationHalo"[^>]*r="24"/);
 assert.match(diagram,/class="aviationLens"[^>]*r="8.5"/);
 assert.match(css,/0 0 34px 8px var\(--lamp-glow\)/);
 console.log('PASS paint-dependent night/day backgrounds and projected lamps: high white, medium/low red-orange, absent off, rotation, tap targets, reduced motion');
+
+// This exception must never apply to another line or adjacent tower.
+const target=M.scene([],'uiryeong-hadongthermal',85,4);
+assert.equal(target.specialAviationLayout,true);
+for(const [line,tower] of [['uiryeong-hadongthermal',84],['uiryeong-hadongthermal',86],['other',85]]){
+  const other=M.scene([],line,tower,4);
+  assert.equal(other.specialAviationLayout,false);
+  assert.equal(buildTower({...fixture,...other,lampUnits:fixture.lampUnits}).lamps.length,3);
+}
+for(const state of [target,{...target,...fixture},{...target,lightIntensity:'고광도'}]){
+  const svg=S.diagram(state);
+  const rows=[...svg.matchAll(/data-lamp-row="(\d)"/g)].map(m=>Number(m[1]));
+  assert.deepEqual(rows,[1,2,2,3,3,4,4]);
+  assert.equal((svg.match(/data-lamp="/g)||[]).length,7);
+  const special=buildTower(state);
+  assert.equal(special.lamps.length,7);
+  assert.deepEqual(Array.from(special.lamps.map(x=>x.point[1])),[99.7,74.7,74.7,50.7,50.7,28.7,28.7]);
+  assert.equal(new Set(special.lamps.map(x=>x.key)).size,7);
+  assert.ok(special.lamps[1].point[0]<0&&special.lamps[2].point[0]>0);
+}
+assert.ok(buildTower(target).lamps.every(l=>l.intensity==='미등록'));
+assert.ok(buildTower({...target,lightIntensity:'고광도'}).lamps.every(l=>l.intensity==='고광도'));
+console.log('PASS only target tower has seven lights, 1/2/2/2 in both view modes');

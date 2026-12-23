@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
+const {specialAviationLamps,insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -372,9 +372,10 @@ if(s.insulatorType && count){
 }
 function drawLamp(xx,y,intensity){
   const high=intensity==='고광도';
-  const color=high?'#ffffff':'#ff542f';
+  const unknown=intensity==='미등록';
+  const color=unknown?'#ffd67c':high?'#ffffff':'#ff542f';
   circle(xx,y,high?8:6,'#34485d');
-  x+='<g class="aviationPulse '+(high?'whiteLamp':'warmLamp')+'">';
+  x+='<g class="aviationPulse '+(unknown?'unknownLamp':high?'whiteLamp':'warmLamp')+'">';
   circle(xx,y,high?24:intensity==='중광도'?20:17,color,'aviationHalo');
   circle(xx,y,high?8.5:6.5,color,'aviationLens');
   if(!high)circle(xx,y,2.7,'#ffe2b0');
@@ -400,7 +401,17 @@ const lampPositions=[
   ['lowerSupply',329,457,'하부등 전원측'],
   ['lowerLoad',360,437,'하부등 부하측']
 ];
-if(s.lampUnits){
+if(s.specialAviationLayout){
+  // Four levels: one central light, then three pairs; positions are illustrative.
+  for(const lamp of specialAviationLamps(s)){
+    const y=[96,204,308,426][lamp.row];
+    const xx=320+lamp.side*(pole?18:Math.max(22,bodyHalfWidth(y)+4));
+    const label=(lamp.row+1)+'단 '+(lamp.side===0?'중앙':lamp.side<0?'좌측':'우측');
+    x+='<g data-lamp="'+lamp.key+'" data-lamp-row="'+(lamp.row+1)+'" aria-label="'+label+' '+lamp.intensity+'"><title>'+label+' · '+lamp.intensity+'</title>';
+    drawLamp(xx,y,lamp.intensity);
+    x+='</g>';
+  }
+}else if(s.lampUnits){
   for(const [key,xx,y,label] of lampPositions){
     const intensity=s.lampUnits[key];
     if(!installedLamp(intensity))continue;

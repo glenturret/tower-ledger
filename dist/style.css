@@ -276,6 +276,7 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .aviationLightLayer {position:absolute;inset:0;pointer-events:none}
 .aviationPulse {animation:aviationPulse 2.4s ease-in-out infinite}
 .whiteLamp {--lamp-color:#fff;--lamp-glow:#c4e6ff;--lamp-center:#fff}
+.unknownLamp {--lamp-color:#ffd67c;--lamp-glow:#e7bc61;--lamp-center:#fff2c8}
 .warmLamp {--lamp-color:#ff542f;--lamp-glow:#ff6539;--lamp-center:#ffe2b0}
 .aviationLight {position:absolute;width:14px;height:14px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--lamp-center) 28%,var(--lamp-color) 65%);box-shadow:0 0 8px 4px var(--lamp-glow),0 0 19px 7px var(--lamp-glow),0 0 34px 8px var(--lamp-glow)}
 .aviationLight.warmLamp {width:12px;height:12px}
