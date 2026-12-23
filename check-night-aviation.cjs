@@ -78,3 +78,22 @@ for(const state of [target,{...target,...fixture},{...target,lightIntensity:'고
 assert.ok(buildTower(target).lamps.every(l=>l.intensity==='미등록'));
 assert.ok(buildTower({...target,lightIntensity:'고광도'}).lamps.every(l=>l.intensity==='고광도'));
 console.log('PASS only target tower has seven lights, 1/2/2/2 in both view modes');
+// Seven individually saved intensities; no derived value overwrites explicit unknown.
+const individual=Object.fromEntries(M.SPECIAL_LAMP_KEYS.map((key,i)=>[key,['저광도','중광도','고광도','','저광도','중광도','고광도'][i]]));
+const oldPhoto='data:image/jpeg;base64,YQ==';
+const r={id:'lamp85',lineId:'uiryeong-hadongthermal',tower:85,part:'항공등',note:'',status:'등록',land:[],photos:Array(8).fill(oldPhoto).concat(Array(7).fill(oldPhoto)),photoPositions:Array(8).fill('upperSupply').concat(M.SPECIAL_LAMP_KEYS),createdAt:'2026-12-23T00:00:00Z',specialLampUnits:individual,lampUnits:{upperSupply:'고광도',upperLoad:'',lowerSupply:'',lowerLoad:''}};
+const validated=M.validate({format:'tower-ledger',version:5,records:[r]});
+assert.deepEqual(validated[0].specialLampUnits,individual);
+assert.equal(validated[0].photos.length,15);
+assert.throws(()=>M.validate({format:'tower-ledger',version:5,records:[{...r,tower:84}]}));
+const saved=M.scene(validated,r.lineId,85,4);
+const seven=buildTower(saved).lamps;
+assert.deepEqual(Array.from(seven,l=>l.intensity),['저광도','중광도','고광도','미등록','저광도','중광도','고광도']);
+const specialSvg=S.diagram(saved);
+for(const colorClass of ['specialLampLow','specialLampMedium','specialLampHigh','specialLampUnknown'])assert.match(specialSvg,new RegExp(colorClass));
+assert.match(specialSvg,/class="aviationHalo"[^>]*r="13"/);
+assert.match(specialSvg,/class="aviationHalo"[^>]*r="22"/);
+assert.match(specialSvg,/class="aviationHalo"[^>]*r="32"/);
+assert.equal(buildTower({...saved,specialLampUnits:{...individual,[M.SPECIAL_LAMP_KEYS[0]]:'미설치'}}).lamps.length,6);
+assert.equal(M.SPECIAL_LAMP_KEYS.length,7);
+console.log('PASS individual intensities, legacy photos, backup validation, and distinct orange-red brightness');

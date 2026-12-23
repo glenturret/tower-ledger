@@ -289,3 +289,15 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 /* Level button legend: color-only markers in both the model and the enlarged view. */
 .levelLegend {margin:4px 0 8px;color:var(--muted,#49616e);font-size:12px;line-height:1.5}
 .levelLegend .green{color:#008859}.levelLegend .yellow{color:#c58d00}.levelLegend .red{color:#d63233}
+
+/* Individual 85호 aviation indicators; warm red/orange, distinct brightness. */
+.topSpecialLamp{grid-column:1/-1;max-width:55%;justify-self:center;width:100%}
+.specialLampUnknown,.specialLampLow,.specialLampMedium,.specialLampHigh{--lamp-color:#ff4826;--lamp-glow:#ff572b;--lamp-center:#ffb35c}
+.aviationLight.specialLampUnknown,.aviationLight.specialLampLow{width:8px;height:8px;box-shadow:0 0 5px 1px #ff572b,0 0 11px 2px #ff4826}
+.aviationLight.specialLampMedium{width:12px;height:12px;box-shadow:0 0 8px 3px #ff572b,0 0 19px 5px #ff4826}
+.aviationLight.specialLampHigh{width:17px;height:17px;--lamp-center:#ffde9e;box-shadow:0 0 10px 5px #ff8b3e,0 0 25px 8px #ff572b,0 0 39px 9px #ff4826}
+.nightElevation .specialLampLow .aviationHalo,.nightElevation .specialLampUnknown .aviationHalo{opacity:.22}
+.nightElevation .specialLampMedium .aviationHalo{opacity:.43}
+.nightElevation .specialLampHigh .aviationHalo{opacity:.68}
+#specialLampFields .equipmentGrid label{display:block;margin:0;min-width:0}
+#specialLampFields .equipmentGrid select{width:100%;margin:6px 0;min-width:0;padding:8px;height:46px}

@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {specialAviationLamps,insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
+const {specialAviationLamps,specialLampClass,specialLampLabel,insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -406,9 +406,16 @@ if(s.specialAviationLayout){
   for(const lamp of specialAviationLamps(s)){
     const y=[96,204,308,426][lamp.row];
     const xx=320+lamp.side*(pole?18:Math.max(22,bodyHalfWidth(y)+4));
-    const label=(lamp.row+1)+'단 '+(lamp.side===0?'중앙':lamp.side<0?'좌측':'우측');
+    const label=specialLampLabel(lamp.key);
     x+='<g data-lamp="'+lamp.key+'" data-lamp-row="'+(lamp.row+1)+'" aria-label="'+label+' '+lamp.intensity+'"><title>'+label+' · '+lamp.intensity+'</title>';
-    drawLamp(xx,y,lamp.intensity);
+    if(lamp.intensity!=='미설치'){
+      const cls=specialLampClass(lamp.intensity),strength=({'저광도':0,'중광도':1,'고광도':2})[lamp.intensity]??0;
+      x+='<g class="aviationPulse '+cls+'">';
+      circle(xx,y,[13,22,32][strength],'#ff572b','aviationHalo');
+      circle(xx,y,[4.5,7,10][strength],'#ff4826','aviationLens');
+      circle(xx,y,[1.7,3,4.2][strength],'#ffb35c');
+      x+='</g>';
+    }else circle(xx,y,4,'#64717a');
     x+='</g>';
   }
 }else if(s.lampUnits){

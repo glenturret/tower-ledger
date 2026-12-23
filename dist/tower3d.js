@@ -351,6 +351,7 @@ function buildTower(state,activePair){
   }
   if(state.specialAviationLayout){
     for(const lamp of root.LedgerModel.specialAviationLamps(state)){
+      if(lamp.intensity==='미설치')continue;
       const y=[97,72,48,26][lamp.row];
       const x=lamp.side*(radius(y)+1.4), z=radius(y);
       beam([x,y,z],[x,y+2,z],.5,steel);
@@ -715,7 +716,7 @@ function mount(onString){
       element.classList.toggle('nightTower',model.aviation);
       lightNodes=new Map(model.lamps.map(({key,intensity})=>{
         const node=document.createElement('i');
-        node.className='aviationLight aviationPulse '+(intensity==='미등록'?'unknownLamp':intensity==='고광도'?'whiteLamp':'warmLamp');
+        node.className='aviationLight aviationPulse '+(key.startsWith('special-')?root.LedgerModel.specialLampClass(intensity):intensity==='미등록'?'unknownLamp':intensity==='고광도'?'whiteLamp':'warmLamp');
         node.dataset.lamp=key;
         node.hidden=true;
         return [key,node];
