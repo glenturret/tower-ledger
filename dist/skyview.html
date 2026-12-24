@@ -190,7 +190,8 @@ aside{justify-items:end}
       <div id="trailActions">
         <button type="button" id="trailStart" disabled>기록 시작</button>
         <button type="button" id="trailImport" disabled>GPX 가져오기</button>
-        <input id="trailGpxFile" type="file" accept=".gpx,application/gpx+xml" hidden>
+        <!-- iOS Files may expose GPX as generic XML/text; validate content after selection. -->
+        <input id="trailGpxFile" type="file" hidden>
         <button type="button" id="trailStop" hidden>기록 종료</button>
         <button type="button" id="trailSave" hidden>순시로 저장</button>
         <button type="button" id="trailCancel" hidden>취소</button>
