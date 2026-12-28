@@ -4,6 +4,18 @@
  let bank=null,history={},today=null,questions=[],position=0,busy=false,generation=0;
  const mk=(tag,s,cl)=>{const el=document.createElement(tag);if(s!==undefined)el.textContent=s;if(cl)el.className=cl;return el;};
  function setStatus(s){$('quizStatus').textContent=s;}
+ async function bankFileText(f){
+   if(typeof f.arrayBuffer!=='function')return f.text();
+   const bytes=new Uint8Array(await f.arrayBuffer());
+   if(bytes[0]!==31||bytes[1]!==139)return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+   if(typeof root.DecompressionStream!=='function'&&typeof DecompressionStream!=='function')throw Error('압축 교재를 지원하지 않는 브라우저입니다. 최신 Safari/Chrome 또는 일반 JSON 파일을 사용하세요.');
+   const Inflate=typeof DecompressionStream==='function'?DecompressionStream:root.DecompressionStream;
+   const reader=new Blob([bytes]).stream().pipeThrough(new Inflate('gzip')).getReader();
+   const decoder=new TextDecoder('utf-8',{fatal:true});let total=0,result='';
+   try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>80_000_000){await reader.cancel();throw Error('압축 해제된 교재 용량이 너무 큽니다.');}result+=decoder.decode(value,{stream:true});}return result+decoder.decode();}
+   finally{reader.releaseLock();}
+ }
+
  function empty(){api.onBank?.(null);generation++;bank=null;history={};today=null;questions=[];position=0;busy=false;for(const id of ['quizPrompt','quizAnswers','quizFeedback','quizResults','quizHistory','quizProgress','quizBankMeta'])$(id).replaceChildren();$('quizFile').value='';$('quizExam').hidden=true;$('quizImport').hidden=false;$('quizFeedback').hidden=true;setStatus('');}
  async function secureGet(k){const v=await api.get(k),key=api.key();if(!v||!key)return null;return JSON.parse(dec.decode(await api.unseal(key,v)));}
  async function secureSet(k,v){const key=api.key();if(!key)throw Error('학습관이 잠겼습니다.');await api.set(k,await api.seal(key,enc.encode(JSON.stringify(v))));}
@@ -49,7 +61,7 @@
    renderHistory();
  }
  async function open(){empty();const stamp=generation;try{const loaded=await secureGet('quiz-bank');if(stamp!==generation||!api.key())return;if(loaded)bank=C.validate(loaded,api.totalPages());history=await secureGet('quiz-history')||{};if(stamp!==generation||!api.key())return;if(bank){begin();render();api.onBank?.(bank);}else setStatus('문제은행 JSON 파일을 한 번 등록하세요.');}catch(e){if(stamp===generation)setStatus('문제은행 로딩 중 오류: 다시 등록하세요.');}}
- $('quizImportForm').onsubmit=async e=>{e.preventDefault();if(busy||!api.key())return;const f=$('quizFile').files[0];if(!f||f.size>10_000_000){setStatus('문제은행 JSON 파일을 선택하세요.');return;}busy=true;try{const x=C.validate(JSON.parse(await f.text()),api.totalPages());if(bank){const map=new Map(x.questions.map(q=>[q.id,q]));for(const old of bank.questions){const newer=map.get(old.id);if(!newer||JSON.stringify(newer)!==JSON.stringify(old))throw Error('기존 문제와 오답 이력 보존을 위해 이전 문제 전체가 그대로 포함된 증보판을 등록하세요.');}}await secureSet('quiz-bank',x);bank=x;today=null;questions=[];begin();await secureSet('quiz-history',history);$('quizFile').value='';setStatus('문제은행 등록 완료. 오늘 시험, 이전 오답과 암기 기록을 유지합니다. 증보 문제는 다음 시험부터 반영됩니다.');render();api.onBank?.(bank);}catch(e){setStatus('등록 실패: '+e.message);}finally{busy=false;}};
+ $('quizImportForm').onsubmit=async e=>{e.preventDefault();if(busy||!api.key())return;const f=$('quizFile').files[0];if(!f||f.size>10_000_000){setStatus('교재·문제은행 JSON 또는 JSON.GZ 파일을 선택하세요.');return;}busy=true;try{const x=C.validate(JSON.parse(await bankFileText(f)),api.totalPages());if(bank){const map=new Map(x.questions.map(q=>[q.id,q]));for(const old of bank.questions){const newer=map.get(old.id);if(!newer||JSON.stringify(newer)!==JSON.stringify(old))throw Error('기존 문제와 오답 이력 보존을 위해 이전 문제 전체가 그대로 포함된 증보판을 등록하세요.');}}await secureSet('quiz-bank',x);bank=x;today=null;questions=[];begin();await secureSet('quiz-history',history);$('quizFile').value='';setStatus('문제은행 등록 완료. 오늘 시험, 이전 오답과 암기 기록을 유지합니다. 증보 문제는 다음 시험부터 반영됩니다.');render();api.onBank?.(bank);}catch(e){setStatus('등록 실패: '+e.message);}finally{busy=false;}};
  $('quizBack').onclick=()=>{if(position>0){position--;render();}};
  $('quizNext').onclick=()=>{if(!today)return;let n=position+1;while(n<questions.length&&questions[n].id in today.answers)n++;if(n>=questions.length)n=questions.findIndex(q=>!(q.id in today.answers));if(n>=0)position=n;render();};
  $('quizReplace').onclick=()=>{$('quizImport').hidden=!$('quizImport').hidden;};
