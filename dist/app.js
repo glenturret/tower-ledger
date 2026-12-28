@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=153,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=154,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -603,14 +603,14 @@ function towerSceneState(){
   const strings=latest('애자련');
   const positions=strings?.status==='초기화'?[]:strings?.photoPositions||[];
   return {
-    ...M.scene(scopedRecords(),lineId,tower,lineConductors[lineId]?.count),towerNumber:tower,nextTower:nextTower(),circuitOneSide:circuitLayouts[lineId],
+    ...M.scene(scopedRecords(),lineId,tower,hasFourConductors()?4:lineConductors[lineId]?.count),towerNumber:tower,nextTower:nextTower(),circuitOneSide:circuitLayouts[lineId],
     spanSpacerCount:hasFourConductors()?spacerRecord()?.spacerCount:undefined,
     insulatorInfoSaved:pinHasInfo(strings),
     insulatorPhotos:insulatorPhotoCounts(strings?.insulatorType==='현수',positions)
   };
 }
 function hasFourConductors(){
-  return (lineConductors[lineId]?.count??latest('애자련')?.conductorCount)===4;
+  return (M.LINES.find(l=>l.id===lineId)?.fixedConductorCount??lineConductors[lineId]?.count??latest('애자련')?.conductorCount)===4;
 }
 function spacerRecord(){
   const current=latest('스페이서');
@@ -758,7 +758,7 @@ function equipmentButton(name,record,compact=false){
   const value=document.createElement('span');
   value.className='value';
   const base=M.label(name==='애자련'&&record?{...record,conductorCount:undefined}:name==='철탑 기본정보'&&record?{...record,spacerCount:undefined}:record,circuitLayouts[record?.lineId]);
-  const saved=name==='철탑 기본정보'?M.conductorLabel(lineConductors[lineId]?.count):'';
+  const saved=name==='철탑 기본정보'?M.conductorLabel(M.LINES.find(l=>l.id===lineId)?.fixedConductorCount??lineConductors[lineId]?.count):'';
   value.textContent=(saved?(record&&base!=='미등록'?base+' · ':'')+saved+' (선로 공통)':base)+' ›';
   button.append(heading,value);
   button.onclick=()=>openEditor(name);
@@ -1181,7 +1181,7 @@ function mergeLineConductors(tx,values,keepExisting){
   };
 }
 function lineConductorChanged(){
-  return part==='철탑 기본정보'&&$('lineConductorCount').value!==String(lineConductors[lineId]?.count??'');
+  return part==='철탑 기본정보'&&!M.LINES.find(l=>l.id===lineId)?.fixedConductorCount&&$('lineConductorCount').value!==String(lineConductors[lineId]?.count??'');
 }
 function lineConductorDraft(){
   if(!lineConductorChanged())return;
@@ -1198,14 +1198,15 @@ async function saveEditorTransaction(rows,lineEdit){
   if(updates)lineConductors={...lineConductors,...updates};
 }
 function updateLineConductorStatus(){
-  const label=M.conductorLabel(lineConductors[lineId]?.count);
-  $('lineConductorFields').disabled=part!=='철탑 기본정보'||resetPending;
-  $('lineConductorStatus').textContent=(label?'저장됨: '+label+'.':'선로 공통값 미지정. 기존 애자련 도체 기록은 그대로 유지됩니다.')+
+  const fixed=M.LINES.find(l=>l.id===lineId)?.fixedConductorCount;
+  const label=M.conductorLabel(fixed??lineConductors[lineId]?.count);
+  $('lineConductorFields').disabled=part!=='철탑 기본정보'||resetPending||!!fixed;
+  $('lineConductorStatus').textContent=(label?(fixed?'선로 지정: ':'저장됨: ')+label+'.':'선로 공통값 미지정. 기존 애자련 도체 기록은 그대로 유지됩니다.')+
     (lineConductorChanged()?' 관리대장 저장을 누르면 이 선로 전체에 적용됩니다.':'');
 }
 function fillLineConductor(name){
   $('lineConductorFields').disabled=name!=='철탑 기본정보';
-  $('lineConductorCount').value=name==='철탑 기본정보'?String(lineConductors[lineId]?.count??''):'';
+  $('lineConductorCount').value=name==='철탑 기본정보'?String(M.LINES.find(l=>l.id===lineId)?.fixedConductorCount??lineConductors[lineId]?.count??''):'';
   updateLineConductorStatus();
 }
 

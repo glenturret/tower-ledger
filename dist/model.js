@@ -8,7 +8,7 @@ const LINES=[
   {id:'uiryeong-hadongthermal',name:'의령-하동화력',count:152},
   {id:'hadong-gaeyang',name:'하동-개양',count:108},
   {id:'jinju-gaeyang',name:'진주-개양',count:15},
-  {id:'gwangyang-hadongthermal',name:'광양-하동화력',count:25},
+  {id:'gwangyang-hadongthermal',name:'광양-하동화력',count:25,fixedConductorCount:4},
   {id:'hadong-namhae',name:'하동-남해',count:113},
   {id:'taegeum-branch',name:'태금분기',count:17},
   {id:'uiryeong-hamyang',name:'의령-함양',count:132},
