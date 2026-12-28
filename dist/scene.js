@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {arcGeometry,specialAviationLamps,specialLampClass,specialLampLabel,insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
+const {towerDesignClass,recordedDiscs,visualDiscs,damperSummary,arcGeometry,specialAviationLamps,specialLampClass,specialLampLabel,insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -55,10 +55,35 @@ function markerSpan(s,id){
     summaries.push('#'+(i+1)+' '+(row.presence==='no'?'무':row.count!==undefined?row.count+'개':row.presence==='yes'?'유 · 수량 미확인':'미확인'));
   }
   const caption=!s.ballCircuits&&Number.isInteger(s.ballCount)?'기존 '+s.ballCount+'개 · 회선별 미지정':summaries.join('　　 ');
+  if(showSpacers&&hasSpacerCount&&s.spanSpacerCount>0){
+    // Count markers are symbolic; spacing from a count alone is not surveyed.
+    const visible=Math.min(12,s.spanSpacerCount);
+    for(let j=0;j<visible;j++){
+      const t=(j+1)/(visible+1),sx=94+430*t,sy=120+Math.sin(Math.PI*t)*28;
+      svg+=`<g data-kind="span-spacer-symbol" transform="translate(${sx} ${sy})"><rect width="10" height="10" x="-5" y="-5" rx="1.5" fill="#f5f5f0" stroke="#486470" stroke-width="1.5"/><path d="M-5 -5L5 5 M-5 5L5 -5" stroke="#486470" stroke-width="1"/></g>`;
+    }
+  }
   const spacerY=hasBalls?269:223;
   const spacerBadge=showSpacers?`<g data-kind="span-spacer-count"><rect x="20" y="${spacerY}" width="600" height="44" rx="12" fill="#d1ece5"/><text x="35" y="${spacerY+30}" fill="#143f3d" font-size="25" font-weight="700">${spacerText}</text></g>`:'';
   return svg+(poleType(s.towerType)?'<path d="M73 61V178 M48 89L73 77L96 67" fill="none" stroke="'+(s.towerPaintColor==='친환경'?ecoSteel.base:'#647c86')+'" stroke-width="6"/>':tower(73,64,1,s.towerPaintColor==='친환경'))+`<g fill="#24414a" font-size="21" text-anchor="middle"><text x="73" y="204">${start}</text><text x="544" y="184">${end}</text></g>
     ${hasBalls?`<text x="20" y="251" fill="#24414a" font-size="21">${showSpacers?'항공구 · ':''}${caption}</text>`:''}${spacerBadge}</svg>`;
+}
+function damperCountPanel(s){
+  if(s.conductorCount===4)return '';
+  const rows=damperSummary(s);
+  if(!rows.length)return '';
+  const h=45+rows.length*42+22;
+  let svg='<svg data-kind="damper-count-panel" viewBox="0 0 640 '+h+'" role="img" aria-label="S.B 댐퍼 기록 수량 개념도" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="'+h+'" rx="16" fill="#edf5f4"/><text x="20" y="30" font-weight="700" font-size="22" fill="#243e4b">S.B 댐퍼 · 등록 수량</text>';
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],y=48+i*42;
+    svg+='<g data-damper-key="'+row.key+'"><text x="20" y="'+(y+19)+'" font-size="20" fill="#243e4b">'+row.label+'</text><text x="570" y="'+(y+19)+'" text-anchor="end" font-weight="700" font-size="20" fill="#243e4b">'+row.count+'개</text>';
+    for(let j=0;j<Math.min(5,row.count);j++){
+      const x=246+j*44;
+      svg+='<g data-kind="damper-count-symbol" transform="translate('+x+' '+(y+5)+')"><path d="M-12 4 H12 M0 -7 V4" fill="none" stroke="#536d77" stroke-width="3"/><rect x="-13" y="0" width="8" height="8" rx="3" fill="#789197"/><rect x="5" y="0" width="8" height="8" rx="3" fill="#789197"/></g>';
+    }
+    svg+='</g>';
+  }
+  return svg+'<text x="20" y="'+(h-10)+'" font-size="15" fill="#627980">위치·상별 배분을 나타내지 않는 수량 기호</text></svg>';
 }
 function diagram(s,id='tower',showTargets=false){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -113,7 +138,9 @@ else path('M0 515 Q320 495 640 515 V570 H0Z','none',0,'#e4ece6');
 x+='<ellipse cx="350" cy="527" rx="'+(pole?65:134)+'" ry="17" fill="#365160" opacity=".16"/>';
 x+='</g>';
 // The front attachment points stay fixed so left and right remain easy to compare.
-const levels=[[512,92],[433,72],[352,51],[274,34],[201,23],[145,15],[111,8]];
+const design=towerDesignClass(s.towerType);
+const shape=({slender:1,angle:1.10,reinforced:1.18,terminal:1.26})[design?.profile]||1;
+const levels=[[512,92],[433,72],[352,51],[274,34],[201,23],[145,15],[111,8]].map(([y,w])=>[y,w*shape]);
 const front=([y,w],side)=>[320+side*w,y];
 const rear=([y,w],side)=>[320+side*w*.76+13+w*.28,y-5-w*.20];
 const point=([px,py])=>px.toFixed(1)+' '+py.toFixed(1);
@@ -347,8 +374,9 @@ if(s.insulatorType && count){
           const center=[(startX+endX)/2,(startY+endY)/2];
           x+='<g data-kind="insulator-string"'+(horizontal&&!oldLayout?' data-string-side="'+(d<0?'supply':'load')+'"':'')+' transform="translate('+point(center)+') rotate('+rotation+') scale('+stringScale+')">';
           path('M0 -24 V24','#58777c',2.5);
-          for(let j=-18;j<=18;j+=6){
-            x+='<ellipse cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#234e54" stroke-width=".8"/>';
+          for(let k=1,n=visualDiscs(s,7);k<=n;k++){
+            const j=-24+48*k/(n+1);
+            x+='<ellipse data-kind="insulator-disc" cx="0" cy="'+j+'" rx="8" ry="2.7" fill="url(#'+id+'-glass)" stroke="#234e54" stroke-width=".8"/>';
           }
           x+='</g>';
         }
@@ -386,7 +414,7 @@ if(s.insulatorType && count){
       if(!horizontal||rows.some(([d,n])=>d===side&&n))for(const offset of wireOffsets){
         path('M'+ex+' '+(ey+offset)+' Q'+(ex+side*60)+' '+(ey+30+offset)+' '+(side<0?0:640)+' '+(ey+13+offset),'#637e8d',1.1);
       }
-      path('M'+(ex+side*25)+' '+(ey+9)+' v8','#8296a0',1.5);
+
     }
   }
 }
@@ -573,7 +601,7 @@ if(showTargets){
     }
   });
 }
-x+='</svg>';return markerSpan(s,id)+x;
+x+='</svg>';return markerSpan(s,id)+x+damperCountPanel(s);
 }
 function directionalStrings(s){
   if(!s.suspensionUnified&&!s.stringSides&&!s.conductorCount)return '';
@@ -639,6 +667,21 @@ function mount(el,{interactive=false,onString}={}){
       front.replaceWith(frame);
       frame.append(front);
     }
+  }
+  const type=towerDesignClass(s.towerType);
+  const discs=recordedDiscs(s);
+  const caption=document.createElement('p');
+  caption.className='caption';
+  caption.textContent=(type?type.code+'형 · '+type.label+'철탑':s.towerType?'등록 형태 '+s.towerType+' (개념 형상)':'철탑 형태 미등록 · 일반 예시')+
+    ' · '+(s.conductorCount?[1,2,4].includes(s.conductorCount)?conductorLabel(s.conductorCount):'도체 미등록':'도체 미등록')+
+    ' · '+(discs?'애자 1련당 '+discs+'장'+(discs>60?' (모형은 최대 60장)':''):'애자 장수 미등록 · 예시 개수')+
+    ' · 형상·배치의 개념 모형 (실측 도면 아님)'+(s.conductorCount===4&&Number.isSafeInteger(s.spanSpacerCount)?' · 스페이서 '+s.spanSpacerCount+'개 (최대 12개 기호, 위치 예시)':'');
+  el.append(caption);
+  const dampers=damperSummary(s);
+  if(s.conductorCount!==4&&(dampers.length||Number.isInteger(s.damperCount))){
+    const note=document.createElement('p');note.className='caption';
+    note.textContent='S.B 댐퍼: '+(dampers.length?dampers.map(d=>d.label+' '+d.count+'개').join(' / '):'기존 '+s.damperCount+'개 (회선·방향 미지정)')+' · 개별 설치 위치 미등록';
+    el.append(note);
   }
   if(s.supportCount1||s.supportCount2){
     const note=document.createElement('p');

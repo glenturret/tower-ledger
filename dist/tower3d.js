@@ -37,10 +37,18 @@ function buildTower(state,activePair){
     }
     face(top,'#e0e5e4');
     beam([x-.9,2.1,z],[x+.9,2.1,z],.5,steel);
+    // Exposed cap plate and four anchor-headed studs; symbolic proportions.
+    for(const dx of [-.85,.85])for(const dz of [-.85,.85]){
+      beam([x+dx,2,z+dz],[x+dx,2.35,z+dz],.25,steel);
+      beam([x+dx-.19,2.36,z+dz],[x+dx+.19,2.36,z+dz],.23,steel);
+    }
   }
 
   const four = state.towerCircuitCount===4;
   const pole = root.LedgerModel.poleType(state.towerType);
+  const design=modelApi.towerDesignClass(state.towerType);
+  const scaleBody=({slender:1,angle:1.12,reinforced:1.22,terminal:1.32})[design?.profile]||1;
+  const baseWidth=12*scaleBody;
   const ground = state.groundWires;
   const single = ground?.count===1;
   const crown = !pole && !single;
@@ -51,7 +59,7 @@ function buildTower(state,activePair){
                     : pole ? profile.arms : [[48,20],[66,22],[84,17.5]];
   function radius(y){
     if(pole) return profile.radius(y);
-    return y<arms[0][0] ? 12-(y-2)*8/(arms[0][0]-2) : 4-(y-arms[0][0])*.025;
+    return y<arms[0][0] ? baseWidth-(y-2)*(baseWidth-4*scaleBody)/(arms[0][0]-2) : 4*scaleBody-(y-arms[0][0])*.025;
   }
   function shaft(bottom,top,baseRadius,topRadius,colors){
     const count = flanged ? 16 : 8;
@@ -98,8 +106,8 @@ function buildTower(state,activePair){
     if(crown) levels.push(96);
     const ring = y => legs.map(([x,z])=>[x*radius(y),y,z*radius(y)]);
     for(const [x,z,name] of legs){
-      footing(12*x,12*z);
-      label([15*x,1,15*z],name,'#244857');
+      footing(baseWidth*x,baseWidth*z);
+      label([(baseWidth+3)*x,1,(baseWidth+3)*z],name,'#244857');
     }
     // Climbing ladder follows the taper of the front face.
     const rung=(y,x)=>[x,y,radius(y)+.32];
@@ -123,6 +131,10 @@ function buildTower(state,activePair){
         beam(base[i],top[i],y <= 35 ? .74 : .52);
         beam(base[i],top[next],.3);
         beam(base[next],top[i],.3);
+        // Inner plane bracing joins the far and near faces, visible during rotation.
+        if(i%2===0)beam(base[i],base[(i+2)%4],.18);
+        const at=mix(corner,base[i],.12);
+        beam(at,mix(at,top[next],.04),.36,steel);
         if(y<=35){
           const middle = mix(base[i],top[next],.5);
           beam(mix(base[i],top[i],.5),middle,.18);
@@ -207,7 +219,7 @@ function buildTower(state,activePair){
           const start = tension ? [x,y+offset,0] :
             [x+(vShape ? (i===0?-1:1)*length*.62 : offset),y,z];
           const end = tension ? [x,y+offset,z] : [vShape ? x : x+offset,height,z];
-          string(start,end,four ? 6 : pole ? 9 : tension ? 14 : 11,glass,four ? .57 : .8);
+          string(start,end,modelApi.visualDiscs(state,four ? 6 : pole ? 9 : tension ? 14 : 11),glass,four ? .57 : .8);
           if(offset||splitSuspension)beam([x,y,0],start,.32,steel);
           if(offset&&!vShape)beam(end,clamp,.32,steel);
           for(let j=0;j<=6;j++) points.push(mix(start,end,j/6));
@@ -215,10 +227,17 @@ function buildTower(state,activePair){
       }
       const offsets=active?wires:sides.map(i=>[i*spread,0]);
       for(const [dx,dy] of offsets) cable(x+dx,height+dy,z,sign*150,wire);
-      if(offsets.length>1){
-        const spacerY = height-.00046*18**2, at=z+sign*18;
-        for(const dy of new Set(offsets.map(([,dy])=>dy)))beam([x-spread,spacerY+dy,at],[x+spread,spacerY+dy,at],.33,steel);
-        if(offsets.length===4)beam([x,spacerY-spread,at],[x,spacerY+spread,at],.33,steel);
+      // Spacer record is for the forward span, not both directions. Positions are symbolic.
+      if(active&&offsets.length===4&&sign===-1&&Number.isSafeInteger(state.spanSpacerCount)&&state.spanSpacerCount>0){
+        const visible=Math.min(12,state.spanSpacerCount);
+        for(let i=0;i<visible;i++){
+          const step=10+(i+1)*48/(visible+1),at=z+sign*step;
+          const sy=height-.00046*step**2;
+          beam([x-spread,sy-spread,at],[x+spread,sy-spread,at],.28,steel);
+          beam([x-spread,sy+spread,at],[x+spread,sy+spread,at],.28,steel);
+          for(const dx of [-spread,spread])beam([x+dx,sy-spread,at],[x+dx,sy+spread,at],.28,steel);
+          beam([x-spread,sy-spread,at],[x+spread,sy+spread,at],.18,steel);
+        }
       }
     }
     if(splitSuspension&&sides.every(sign=>countFor(sign,active))){
@@ -242,7 +261,7 @@ function buildTower(state,activePair){
     const side = sign===-1?'left':'right';
     const circuit = (state.circuitOneSide||'left')===side?'#1':'#2';
     arms.forEach(([y,span],index)=>{
-      const height = four?4:5;
+      const height = four?4:5.8;
       const selected = four && activePair===(index<3?'lower':'upper');
       const root = radius(y);
       const tip = sign*span;
@@ -281,6 +300,8 @@ function buildTower(state,activePair){
             beam(a,c,.24);
             beam(i%2?c:a,i%2?b:d,.27);
             beam(a,joint((i+1)/5,-depth,false),.18);
+            if(i%2===0)beam(c,joint((i+1)/5,-depth,true),.17);
+            beam(a,joint(i/5,-depth,false),.24);
           }
         }
       }
@@ -416,10 +437,10 @@ function buildTower(state,activePair){
       lamps.push({key:lamp.key,intensity:lamp.intensity,point:[x,y+2.7,z]});
     }
   }
-  return {parts,pole,targets,four,lamps,aviation:state.towerPaintColor==='항공도장'};
+  return {parts,pole,baseWidth,targets,four,lamps,aviation:state.towerPaintColor==='항공도장'};
 }
 
-function draw(canvas,{parts,pole,targets,four,lamps=[],aviation=false},view,positionLamps){
+function draw(canvas,{parts,pole,baseWidth=12,targets,four,lamps=[],aviation=false},view,positionLamps){
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if(!width || !height) return [];
   const ratio = Math.min(devicePixelRatio || 1,3);
@@ -502,7 +523,7 @@ function draw(canvas,{parts,pole,targets,four,lamps=[],aviation=false},view,posi
   ctx.save();
   ctx.clip();
   if(!pole){
-    for(const [x,z] of legs) groundCircle(x*12,z*12,3.6,'#24423938');
+    for(const [x,z] of legs) groundCircle(x*baseWidth,z*baseWidth,3.6,'#24423938');
   }else{
     groundCircle(0,0,6,'#24423938');
   }
