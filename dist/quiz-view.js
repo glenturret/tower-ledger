@@ -1,0 +1,60 @@
+(function(root){'use strict';
+ root.TowerQuizView={mount(api){
+ const $=id=>document.getElementById(id),C=root.TowerQuizCore,enc=new TextEncoder(),dec=new TextDecoder();
+ let bank=null,history={},today=null,questions=[],position=0,busy=false,generation=0;
+ const mk=(tag,s,cl)=>{const el=document.createElement(tag);if(s!==undefined)el.textContent=s;if(cl)el.className=cl;return el;};
+ function setStatus(s){$('quizStatus').textContent=s;}
+ function empty(){generation++;bank=null;history={};today=null;questions=[];position=0;busy=false;for(const id of ['quizPrompt','quizAnswers','quizFeedback','quizResults','quizHistory','quizProgress','quizBankMeta'])$(id).replaceChildren();$('quizFile').value='';$('quizExam').hidden=true;$('quizImport').hidden=false;$('quizFeedback').hidden=true;setStatus('');}
+ async function secureGet(k){const v=await api.get(k),key=api.key();if(!v||!key)return null;return JSON.parse(dec.decode(await api.unseal(key,v)));}
+ async function secureSet(k,v){const key=api.key();if(!key)throw Error('학습관이 잠겼습니다.');await api.set(k,await api.seal(key,enc.encode(JSON.stringify(v))));}
+ function count(){return today?Object.keys(today.answers).length:0;}
+ function begin(){
+   if(!bank)return;
+   const d=C.day(),date=C.date(d),existing=history[date];
+   if(existing&&existing.bankTitle===bank.title&&Array.isArray(existing.ids)&&existing.ids.length===50){
+     const map=new Map(bank.questions.map(q=>[q.id,q]));const generated=new Map(C.daily(bank,d).map(q=>[q.id,q]));
+     if(existing.ids.every(id=>map.has(id)&&generated.has(id))){questions=existing.ids.map(id=>generated.get(id));today=existing;}
+   }
+   if(!today||today.date!==date||today.bankTitle!==bank.title||questions.length!==50){questions=C.daily(bank,d);today={date,bankTitle:bank.title,ids:questions.map(q=>q.id),answers:{}};history[date]=today;}
+   position=questions.findIndex(q=>!(q.id in today.answers));if(position<0)position=49;
+ }
+ function renderHistory(){
+   const el=$('quizHistory');el.replaceChildren();
+   for(const [date,result] of Object.entries(history).sort(([a],[b])=>b.localeCompare(a)).slice(0,14)){
+    const list=Object.values(result.answers||{}),ok=list.filter(v=>v.correct).length;el.append(mk('li',date+'  ·  '+list.length+'/50 응시  ·  정답 '+ok));
+   }
+ }
+ function render(){
+   $('quizImport').hidden=!!bank;$('quizExam').hidden=!bank;
+   if(!bank||!today)return;
+   $('quizBankMeta').textContent=bank.title+' · '+bank.questions.length+'문제 · 오늘 '+today.date+' (한국시간)';
+   const answered=count(),correct=Object.values(today.answers).filter(x=>x.correct).length;
+   $('quizProgress').textContent='진행 '+answered+'/50 · 정답 '+correct+'개 · '+(correct*2)+'점';
+   $('quizBar').value=answered;$('quizBar').max=50;
+   $('quizResults').replaceChildren();$('quizAnswers').replaceChildren();$('quizFeedback').replaceChildren();$('quizFeedback').hidden=true;
+   if(answered===50){
+     $('quizPrompt').textContent='오늘의 시험 완료! '+(correct*2)+'점 / 100점';
+     $('quizNext').hidden=true;$('quizBack').hidden=true;
+     const wrong=questions.filter(q=>!today.answers[q.id]?.correct);
+     $('quizResults').append(mk('h3',wrong.length?'오답 복습 · '+wrong.length+'개':'전 문항 정답!'));
+     for(const q of wrong){const d=mk('details',undefined,'wrong');d.append(mk('summary',q.question),mk('p','선택: '+q.options[today.answers[q.id].choice]),mk('p','정답: '+q.options[q.answer]),mk('p',q.explanation));const b=mk('button','PDF '+q.page+'쪽 원문');b.onclick=()=>api.jump(q.page);d.append(b);$('quizResults').append(d);}
+     renderHistory();return;
+   }
+   const q=questions[position];if(!q)return;
+   $('quizPrompt').textContent=String(position+1).padStart(2,'0')+'. '+q.question;$('quizBack').hidden=false;$('quizBack').disabled=position===0;$('quizNext').hidden=false;
+   const answer=today.answers[q.id];
+   q.order.forEach((index,i)=>{const b=mk('button',(i+1)+'. '+q.options[index],'quiz-option');if(answer){b.disabled=true;if(index===q.answer)b.classList.add('correct');if(index===answer.choice&&!answer.correct)b.classList.add('incorrect');}b.onclick=async()=>{if(busy||q.id in today.answers)return;busy=true;const date=today.date;if(C.date()!==date){begin();render();busy=false;return;}today.answers[q.id]={choice:index,correct:index===q.answer};try{await secureSet('quiz-history',history);render();}catch(e){delete today.answers[q.id];setStatus('저장 실패: '+e.message);render();}finally{busy=false;}};$('quizAnswers').append(b);});
+   $('quizNext').disabled=!answer;
+   if(answer){$('quizFeedback').hidden=false;$('quizFeedback').append(mk('strong',answer.correct?'✅ 정답':'❌ 아쉬워요. 정답: '+q.options[q.answer]),mk('p',q.explanation));const b=mk('button','원문 '+q.page+'쪽 확인');b.onclick=()=>api.jump(q.page);$('quizFeedback').append(b);}
+   renderHistory();
+ }
+ async function open(){empty();const stamp=generation;try{const loaded=await secureGet('quiz-bank');if(stamp!==generation||!api.key())return;if(loaded)bank=C.validate(loaded,api.totalPages());history=await secureGet('quiz-history')||{};if(stamp!==generation||!api.key())return;if(bank){begin();render();}else setStatus('문제은행 JSON 파일을 한 번 등록하세요.');}catch(e){if(stamp===generation)setStatus('문제은행 로딩 중 오류: 다시 등록하세요.');}}
+ $('quizImportForm').onsubmit=async e=>{e.preventDefault();if(busy||!api.key())return;const f=$('quizFile').files[0];if(!f||f.size>10_000_000){setStatus('문제은행 JSON 파일을 선택하세요.');return;}busy=true;try{const x=C.validate(JSON.parse(await f.text()),api.totalPages());if(bank&&today&&count()&&!confirm('새 문제은행으로 교체하면 오늘 시험은 새로 구성됩니다. 이전 날짜 결과는 유지됩니다. 계속할까요?'))return;await secureSet('quiz-bank',x);bank=x;today=null;questions=[];begin();await secureSet('quiz-history',history);$('quizFile').value='';setStatus('문제은행 등록 완료. 기존 암기 기록과 기별대장은 유지됩니다.');render();}catch(e){setStatus('등록 실패: '+e.message);}finally{busy=false;}};
+ $('quizBack').onclick=()=>{if(position>0){position--;render();}};
+ $('quizNext').onclick=()=>{if(!today)return;let n=position+1;while(n<questions.length&&questions[n].id in today.answers)n++;if(n>=questions.length)n=questions.findIndex(q=>!(q.id in today.answers));if(n>=0)position=n;render();};
+ $('quizReplace').onclick=()=>{$('quizImport').hidden=!$('quizImport').hidden;};
+ function checkDay(){if(bank&&api.key()&&today&&C.date()!==today.date){today=null;questions=[];begin();render();setStatus('한국 시간 자정이 지나 오늘의 새 50문제가 준비됐어요.');}}
+ setInterval(checkDay,15000);
+ return{open,clear:empty,checkDay};
+ }};
+})(window);
