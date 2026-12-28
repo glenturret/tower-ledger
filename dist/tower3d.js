@@ -8,6 +8,7 @@ const mix = (a,b,t) => a.map((v,i) => v+(b[i]-v)*t);
 const legs = [[-1,1,'A'],[-1,-1,'B'],[1,-1,'C'],[1,1,'D']];
 
 function buildTower(state,activePair){
+  const modelApi=root.LedgerModel;
   const parts = [];
   const targets = [];
   const lamps = [];
@@ -179,7 +180,28 @@ function buildTower(state,activePair){
       const z=tension?sign*length:splitSuspension?sign*splitDepth:0;
       if(tension || splitSuspension || sign===1){
         const clamp = [x,height,z];
+        // Conceptual yoke/clevis geometry, not engineering dimensions.
+        const hw=(n-1)*spacing/2;
+        if(n>1){
+          if(tension){
+            beam([x,y-hw,0],[x,y+hw,0],.65,steel);
+            beam([x,y-hw,z],[x,y+hw,z],.65,steel);
+          }else{
+            beam([x-hw,y,z],[x+hw,y,z],.65,steel);
+            beam([x,y+.85,0],[x-hw,y,z],.38,steel);
+            beam([x,y+.85,0],[x+hw,y,z],.38,steel);
+            if(!vShape)beam([x-hw,height,z],[x+hw,height,z],.65,steel);
+          }
+        }
         beam([x-spread,height,z],[x+spread,height,z],.55,steel);
+        if(active&&wires.length===4){
+          // Square bundle yoke and four visibly separate clamp points.
+          for(const a of [-1,1]){
+            beam([x-a*spread,height-spread,z],[x-a*spread,height+spread,z],.45,steel);
+            beam([x-spread,height+a*spread,z],[x+spread,height+a*spread,z],.45,steel);
+            for(const b of [-1,1])beam([x+a*spread,height+b*spread,z-.55],[x+a*spread,height+b*spread,z+.55],.58,steel);
+          }
+        }
         for(let i=0;i<n;i++){
           const offset = (i-(n-1)/2)*spacing;
           const start = tension ? [x,y+offset,0] :
@@ -291,6 +313,19 @@ function buildTower(state,activePair){
           const ribs=['#294550','#557781','#a1bfc4'];
           // Photo-inspired silhouette, not electrical dimensions or installation guidance.
           for(const depth of positions.length?positions:[1]){
+            if(state.insulatorType==='현수'){
+              // In the suspension drawing the two ribbed units follow the hanging string, with an open gap.
+              const width=Math.max(0,(countFor(depth)||state.stringCount||1)-1)*(four?1.5:2)/2;
+              const sideX=tip+sign*(width+(four?1.35:2.2)),z=depth*(four?1.2:2.1),bottom=y-drop;
+              const p=t=>[sideX+sign*Math.sin(Math.PI*t)*(four?.35:.6),y-drop*t,z];
+              beam([tip,y,0],p(.1),.36,metal);
+              string(p(.12),p(.39),6,ribs,four?.36:.47);
+              string(p(.62),p(.88),6,ribs,four?.36:.47);
+              beam(p(.39),p(.45),.16,metal);
+              beam(p(.55),p(.62),.16,metal);
+              beam(p(.9),[tip,bottom,0],.36,metal);
+              continue;
+            }
             const span=tension?length:four?5.2:8.4;
             const topStringY=tension?y+(Math.max(1,countFor(depth))-1)*(four?1.5:2)/2:y-2.3;
             const bodyY=topStringY+(four?1.1:1.4);
@@ -301,6 +336,28 @@ function buildTower(state,activePair){
             string(p(.64),p(.86),6,ribs,four ? .36 : .47);
             beam(p(.38),p(.44),.16,metal);
             beam(p(.58),p(.64),.16,metal);
+          }
+        }
+        // Horn on tower-side, ring on conductor-side. Explicit directions remain separate;
+        // legacy unlocated values are illustrative only (original records unchanged).
+        if(state.insulatorType){
+          const fittings=modelApi?.arcGeometry?.(state,circuit)||[];
+          const metal=['#7c6344','#c8aa79','#f8e4b5'];
+          for(const a of fittings){
+            const depth=a.direction==='Load'?-1:1,z=depth*(four?1.0:1.65);
+            const from=tension?[tip,y,0]:[tip,y,0];
+            const to=tension?[tip,y,depth*length]:[tip,y-drop,0];
+            if(a.horn){
+              const arm=tension?[tip+sign*.85,y+.9,depth*1.35]:[tip+sign*1.25,y-1.1,z];
+              const end=tension?[tip+sign*1.5,y+1.3,depth*2.15]:[tip+sign*2.0,y-2.3,z];
+              beam(from,arm,.36,metal);beam(arm,end,.36,metal);
+            }
+            if(a.ring){
+              const radius=four?.7:1.12;
+              // Closed ring perpendicular to the string, with an open centre.
+              let prior;for(let j=0;j<=12;j++){const ang=j*Math.PI/6,pt=tension?[to[0]+radius*Math.cos(ang),to[1]+radius*Math.sin(ang),to[2]]:[to[0]+radius*Math.cos(ang),to[1]+.35,to[2]+z+radius*Math.sin(ang)];if(prior)beam(prior,pt,.25,metal);prior=pt;}
+              beam(to,tension?[to[0]+radius,to[1],to[2]]:[to[0],to[1]+.35,to[2]+z],.32,metal);
+            }
           }
         }
       }

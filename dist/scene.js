@@ -1,6 +1,6 @@
 /* Front-oriented illustrative elevation, not a site-specific engineering drawing. */
 (function(root){
-const {specialAviationLamps,specialLampClass,specialLampLabel,insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
+const {arcGeometry,specialAviationLamps,specialLampClass,specialLampLabel,insulatorPinStatus,conductorLabel,insulatorLayoutLabel,poleType,tubularPoleProfile,steelPoleProfile,groundCircuit} = root.LedgerModel || require('./model.js');
 let seq=0;
 function lineKey(name){
   return (name||'').trim().replace(/^\d+\s*kV\s*/i,'').replace(/[\s\u2010-\u2014\u2212-]/g,'').toLowerCase().replace(/^의령신청양수$/,'의령산청양수');
@@ -352,7 +352,27 @@ if(s.insulatorType && count){
           }
           x+='</g>';
         }
+        // Visible top fitting, two-string yoke and conductor clamp: conceptual only.
+        x+='<g data-kind="insulator-fitting" data-layout="'+(horizontal?'tension':vShape?'V':'suspension')+'" data-strands="'+quantity+'">';
+        if(quantity>1){
+          const spread=(quantity-1)*9*stringScale;
+          if(horizontal){
+            path('M'+xx+' '+(y-spread)+' V'+(y+spread)+' M'+end+' '+(y-spread)+' V'+(y+spread),'#405862',3.2);
+          }else{
+            path('M'+(xx-spread)+' '+y+' L'+xx+' '+(y-6*stringScale)+' L'+(xx+spread)+' '+y,'#405862',2.8);
+            if(!vShape)path('M'+(xx-spread)+' '+ey+' L'+xx+' '+(ey+5*stringScale)+' L'+(xx+spread)+' '+ey,'#405862',2.8);
+          }
+        }
+        circle(xx,y,3.3*stringScale,'#536b76');
         circle(end,ey,4,'#45616d');
+        if(s.conductorCount===4){
+          const k=5*stringScale;
+          x+='<rect x="'+(end-k)+'" y="'+(ey-k)+'" width="'+(2*k)+'" height="'+(2*k)+'" rx="1" fill="none" stroke="#466470" stroke-width="2"/>';
+          for(const a of [-1,1])for(const b of [-1,1])circle(end+a*k,ey+b*k,1.8*stringScale,'#486775');
+        }else if(s.conductorCount===2){
+          path('M'+(end-4*stringScale)+' '+ey+' h'+(8*stringScale),'#466470',2.5);
+        }
+        x+='</g>';
       }
       if(horizontal&&oldLayout)x+='</g><use href="#'+stringId+'" transform="translate('+(2*xx)+' 0) scale(-1 1)"/>';
       if(horizontal && rows.every(([,n])=>n)){
@@ -470,8 +490,20 @@ if(arresters.length&&(!fourCircuits||highlighted)){
       const rows=positions.length?positions:[''];
       x+='<g data-kind="surge-arrester" data-circuit="'+circuit+'" data-side="'+side+'" data-phase="'+phase+'" aria-label="'+circuit+' '+'상중하'[phase]+'단 피뢰기"><title>'+circuit+' 피뢰기 · 형상 참고용</title>';
       rows.forEach((direction,i)=>{
+        if(s.insulatorType==='현수'){
+          const gap=18+Math.max(0,count-1)*9+i*12,outer=tip+sign*gap*scale;
+          x+='<g data-arrester-direction="'+direction+'" data-profile="suspension-gap" transform="translate('+outer+' '+y+') scale('+sign*scale+' '+scale+')">';
+          path('M'+(-gap)+' 0 H0 L2 5 M2 44 L0 48 H'+(-gap),'#49616e',1.8);
+          for(const [a,b] of [[6,19],[29,42]]){
+            path('M2 '+a+' V'+b,'#4b6269',2.3);
+            for(let j=a+2;j<b;j+=2.6)x+='<ellipse cx="2" cy="'+j+'" rx="3.6" ry=".95" fill="#54727e" stroke="#2a4451" stroke-width=".45"/>';
+          }
+          path('M2 19 V22 M2 26 V29','#778992',1.2);
+          x+='</g>';return;
+        }
         const ty=topStringY-(6+i*10)*scale;
-        x+='<g data-arrester-direction="'+direction+'" transform="translate('+tip+' '+ty+') scale('+sign*scale+' '+scale+')">';
+        const dsign=tension&&direction?(direction==='Supply'?-1:1):sign;
+        x+='<g data-arrester-direction="'+direction+'" data-profile="tension-gap" transform="translate('+tip+' '+ty+') scale('+dsign*scale+' '+scale+')">';
         // Match the pictured profile: short ribbed ends above the long main string.
         const foot=6+i*10;
         path('M4 '+foot+' L7 0 H9 M37 0 H40 L45 '+foot,'#49616e',2);
@@ -490,6 +522,36 @@ if(arresters.length&&(!fourCircuits||highlighted)){
     }
   }
   if(!['left','right'].includes(oneSide))text(320,phaseArms[1][0]+60,'피뢰기 회선 좌우 배치 미지정','#66421e',14);
+}
+// Explicit protection choices are rendered on every phase without changing equipment data.
+if(s.insulatorType && (!fourCircuits||highlighted)){
+  const firstArm=fourCircuits&&highlighted==='lower'?3:0;
+  const phaseArms=armLevels.slice(firstArm,firstArm+3);
+  for(const circuit of ['#1','#2']){
+    const a=arcGeometry?.(s,circuit)||[];if(!a.length)continue;
+    const number=Number(circuit.slice(1));
+    const side=['left','right'].includes(oneSide)?(number===1?oneSide:oneSide==='left'?'right':'left'):(number===1?'left':'right');
+    const sign=side==='left'?-1:1,scale=stringScale;
+    for(const [phase,[y,w]] of phaseArms.entries()){
+      const tip=320+sign*w;
+      x+='<g data-kind="arcing-horn-ring" data-circuit="'+circuit+'" data-side="'+side+'" data-phase="'+phase+'">';
+      for(const [i,part] of a.entries()){
+        const d=s.insulatorType==='내장'?(part.direction==='Supply'?-1:part.direction==='Load'?1:sign):sign;
+        const color='#8a6950';
+        x+='<g data-arc-direction="'+part.direction+'">';
+        if(s.insulatorType==='내장'){
+          if(part.horn)path('M'+tip+' '+y+' l'+(d*9*scale)+' '+(-5*scale)+' q'+(d*6*scale)+' '+(-6*scale)+' '+(d*11*scale)+' '+(-4*scale),color,2.2);
+          if(part.ring){const end=tip+d*48*scale;x+='<ellipse cx="'+end+'" cy="'+y+'" rx="'+(3*scale)+'" ry="'+(7*scale)+'" fill="none" stroke="'+color+'" stroke-width="2"/>';}
+        }else{
+          const off=(12+Math.max(0,count-1)*9+i*8)*scale,base=tip+d*off;
+          if(part.horn)path('M'+tip+' '+y+' H'+base+' q'+(d*4*scale)+' '+(3*scale)+' '+(d*5*scale)+' '+(9*scale),color,2.2);
+          if(part.ring){const yy=y+48*scale;x+='<ellipse cx="'+(tip+d*(i*4)*scale)+'" cy="'+yy+'" rx="'+(8*scale)+'" ry="'+(3*scale)+'" fill="none" stroke="'+color+'" stroke-width="2"/>';}
+        }
+        x+='</g>';
+      }
+      x+='</g>';
+    }
+  }
 }
 if(showTargets){
   const buttonRadius=fourCircuits ? 11 : 15;
