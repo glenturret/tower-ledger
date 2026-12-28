@@ -37,7 +37,7 @@
      $('quizNext').hidden=true;$('quizBack').hidden=true;
      const wrong=questions.filter(q=>!today.answers[q.id]?.correct);
      $('quizResults').append(mk('h3',wrong.length?'오답 복습 · '+wrong.length+'개':'전 문항 정답!'));
-     for(const q of wrong){const d=mk('details',undefined,'wrong');d.append(mk('summary',q.question),mk('p','선택: '+q.options[today.answers[q.id].choice]),mk('p','정답: '+q.options[q.answer]),mk('p',q.explanation));const b=mk('button','PDF '+q.page+'쪽 원문');b.onclick=()=>api.jump(q.page);d.append(b);$('quizResults').append(d);}
+     for(const q of wrong){const d=mk('details',undefined,'wrong');d.append(mk('summary',q.question),mk('p','선택: '+q.options[today.answers[q.id].choice]),mk('p','정답: '+q.options[q.answer]),mk('p',q.explanation));const b=mk('button','디지털교재 '+q.page+'쪽');b.onclick=()=>api.jump(q.page);d.append(b);$('quizResults').append(d);}
      renderHistory();return;
    }
    const q=questions[position];if(!q)return;
@@ -45,7 +45,7 @@
    const answer=today.answers[q.id];
    q.order.forEach((index,i)=>{const b=mk('button',(i+1)+'. '+q.options[index],'quiz-option');if(answer){b.disabled=true;if(index===q.answer)b.classList.add('correct');if(index===answer.choice&&!answer.correct)b.classList.add('incorrect');}b.onclick=async()=>{if(busy||q.id in today.answers)return;busy=true;const date=today.date;if(C.date()!==date){begin();render();busy=false;return;}today.answers[q.id]={choice:index,correct:index===q.answer};try{await secureSet('quiz-history',history);render();}catch(e){delete today.answers[q.id];setStatus('저장 실패: '+e.message);render();}finally{busy=false;}};$('quizAnswers').append(b);});
    $('quizNext').disabled=!answer;
-   if(answer){$('quizFeedback').hidden=false;$('quizFeedback').append(mk('strong',answer.correct?'✅ 정답':'❌ 아쉬워요. 정답: '+q.options[q.answer]),mk('p',q.explanation));const b=mk('button','원문 '+q.page+'쪽 확인');b.onclick=()=>api.jump(q.page);$('quizFeedback').append(b);}
+   if(answer){$('quizFeedback').hidden=false;$('quizFeedback').append(mk('strong',answer.correct?'✅ 정답':'❌ 아쉬워요. 정답: '+q.options[q.answer]),mk('p',q.explanation));const b=mk('button','디지털교재 '+q.page+'쪽 확인');b.onclick=()=>api.jump(q.page);$('quizFeedback').append(b);}
    renderHistory();
  }
  async function open(){empty();const stamp=generation;try{const loaded=await secureGet('quiz-bank');if(stamp!==generation||!api.key())return;if(loaded)bank=C.validate(loaded,api.totalPages());history=await secureGet('quiz-history')||{};if(stamp!==generation||!api.key())return;if(bank){begin();render();api.onBank?.(bank);}else setStatus('문제은행 JSON 파일을 한 번 등록하세요.');}catch(e){if(stamp===generation)setStatus('문제은행 로딩 중 오류: 다시 등록하세요.');}}

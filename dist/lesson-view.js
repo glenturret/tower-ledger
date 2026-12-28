@@ -33,7 +33,7 @@
    if(l.keypoints.length){const core=mk('section',undefined,'lesson-core');core.append(mk('h3','한눈에 핵심'));for(const p of l.keypoints)core.append(mk('div',p,'lesson-key'));el.append(core);}
    if(l.memory){const mem=mk('section',undefined,'lesson-memory');mem.append(mk('small','암기 공식'),mk('p',l.memory));el.append(mem);}
    if(l.trap){const trap=mk('section',undefined,'lesson-trap');trap.append(mk('h3','시험에서 헷갈리는 부분'),mk('p',l.trap));el.append(trap);}
-   const h=mk('h3','용어·비교 정리');el.append(h);const grid=mk('div',undefined,'lesson-entry-grid');for(const e of l.entries){const card=mk('article',undefined,'lesson-entry');card.append(mk('strong',e.term),mk('p',e.meaning));const b=mk('button','근거 · 인쇄 '+(e.page-1)+'쪽');b.onclick=()=>jump(e.page);card.append(b);grid.append(card);}el.append(grid);
+   const h=mk('h3','용어·비교 정리');el.append(h);const grid=mk('div',undefined,'lesson-entry-grid');for(const e of l.entries){const card=mk('article',undefined,'lesson-entry');card.append(mk('strong',e.term),mk('p',e.meaning));const b=mk('button','디지털교재 · 인쇄 '+(e.page-1)+'쪽 ›');b.onclick=()=>jump(e.page);card.append(b);grid.append(card);}el.append(grid);
    const row=mk('div',undefined,'row');if(/철탑|애자|금구|기초|장치/.test(l.title)){const model=mk('button','철탑 학습 모형 보기');model.onclick=api.model;row.append(model);}
    const b=mk('button',done.has(l.id)?'✅ 학습 완료 취소':'✅ 이 단원 학습 완료','primary');b.onclick=async()=>{if(done.has(l.id))done.delete(l.id);else done.add(l.id);try{await save();renderList();select(l,false);}catch(e){if(done.has(l.id))done.delete(l.id);else done.add(l.id);alert('학습 기록 저장에 실패했습니다.');}};row.append(b);el.append(row);
    if(scroll)el.scrollIntoView({block:'start',behavior:'smooth'});
