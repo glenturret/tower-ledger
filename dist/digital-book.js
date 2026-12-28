@@ -27,7 +27,37 @@
    }wrap.append(table);return wrap;
   }
   // Draw from validated line/label geometry rather than injecting markup or source bitmap.
+  function schematic(d){
+   const fallback=()=>mk('p',String(d.title||'원문 기반 새 도식')+' · '+String(d.caption||''));
+   if(!d||!Array.isArray(d.shapes)||typeof document.createElementNS!=='function')return fallback();
+   const w=Number(d.width),h=Number(d.height);if(!Number.isFinite(w)||!Number.isFinite(h)||w<100||h<100||w>6500||h>6500)return fallback();
+   const ns='http://www.w3.org/2000/svg',elem=(tag,attrs)=>{const x=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,String(v));return x;};
+   const colors={ink:'#24453e',accent:'#377b61',amber:'#a86a2c',red:'#aa3e39',muted:'#829990',paper:'#ffffff',light:'#e6f1e9',blue:'#416e9b',yellow:'#d2b345',none:'none'};
+   const color=(n,def)=>colors[n]||def;
+   const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=-50&&v<=2050;
+   const svg=elem('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':String(d.title||'학습 도식'),class:'book-diagram book-schematic'});
+   for(const q of d.shapes.slice(0,1600)){
+    if(!q||typeof q!=='object')continue;
+    const style={stroke:color(q.stroke,'#24453e'),fill:color(q.fill,'none'),'stroke-width':num(q.sw)?Math.max(.5,Math.min(8,q.sw)):2,'stroke-linejoin':'round','stroke-linecap':'round'};
+    if(q.dash)style['stroke-dasharray']='8 6';
+    let x;
+    if(q.kind==='line'&&[q.x1,q.y1,q.x2,q.y2].every(num))x=elem('line',{...style,x1:q.x1,y1:q.y1,x2:q.x2,y2:q.y2});
+    else if(q.kind==='rect'&&[q.x,q.y,q.w,q.h].every(num)&&q.w>0&&q.h>0)x=elem('rect',{...style,x:q.x,y:q.y,width:q.w,height:q.h,rx:num(q.rx)?q.rx:0});
+    else if(q.kind==='circle'&&[q.x,q.y,q.r].every(num)&&q.r>0)x=elem('circle',{...style,cx:q.x,cy:q.y,r:q.r});
+    else if((q.kind==='polyline'||q.kind==='polygon')&&Array.isArray(q.points)&&q.points.length>1&&q.points.length<=100&&q.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(num)))x=elem(q.kind,{...style,points:q.points.map(p=>p.join(',')).join(' ')});
+    else if(q.kind==='path'&&typeof q.d==='string'&&q.d.length<=1500000&&/^[MLZ0-9 ,.\-]+$/.test(q.d))x=elem('path',{d:q.d,fill:color(q.fill,'none'),stroke:color(q.stroke,'none'),'stroke-width':num(q.sw)?Math.max(.08,Math.min(8,q.sw)):1,'fill-rule':q.nonzero?'nonzero':'evenodd','stroke-linecap':'round','stroke-linejoin':'round'});
+    else if(q.kind==='text'&&num(q.x)&&num(q.y)&&typeof q.text==='string'){
+     x=elem('text',{x:q.x,y:q.y,fill:color(q.fill,'#24453e'),'font-size':num(q.size)?Math.max(10,Math.min(42,q.size)):18,'font-weight':q.bold?750:500,'text-anchor':['start','middle','end'].includes(q.anchor)?q.anchor:'start','dominant-baseline':'middle'});
+     const lines=q.text.split('\n').slice(0,8);for(let i=0;i<lines.length;i++){const t=elem('tspan',{x:q.x,dy:i?(num(q.size)?q.size:18)*1.25:0});t.textContent=lines[i];x.append(t);}
+    }
+    if(x)svg.append(x);
+   }
+   const f=mk('figure',undefined,'book-figure');f.append(mk('h3',String(d.title||'새 학습 도식')),svg,mk('figcaption',String(d.caption||'2023년 원문에 근거해 다시 그린 학습 개념도. 실제 설계 치수 및 현행 업무 기준을 뜻하지 않습니다.')));
+   if(Array.isArray(d.legend)&&d.legend.length){const labels=mk('div',undefined,'book-terms');for(const t of d.legend)if(typeof t==='string')labels.append(mk('span',t));f.append(labels);}
+   return f;
+  }
   function diagram(d){
+   if(Array.isArray(d?.shapes))return schematic(d);
    if(!d||!Array.isArray(d.lines)||!Array.isArray(d.labels)||typeof document.createElementNS!=='function')return mk('p','새 개념도: '+String(d?.title||''));
    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
    svg.setAttribute('viewBox','0 0 900 1100');svg.setAttribute('role','img');svg.setAttribute('aria-label',String(d.title));svg.setAttribute('class','book-diagram');
