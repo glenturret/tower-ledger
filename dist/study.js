@@ -1,10 +1,11 @@
 'use strict';
 (() => {
 const $=id=>document.getElementById(id), enc=new TextEncoder(), dec=new TextDecoder();
-let db, manifest, pack, key, page=1, cardIndex=0, selectedTerm=null, angle=.38, known=new Set(), working=false;
+let db, manifest, pack, key, deviceKey, page=1, cardIndex=0, selectedTerm=null, angle=.38, known=new Set(), working=false;
 const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
 const get=k=>req(db.transaction('vault').objectStore('vault').get(k));
-const set=(k,v)=>new Promise((res,rej)=>{const tx=db.transaction('vault','readwrite');tx.objectStore('vault').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error||Error('저장이 중단되었습니다.'));});
+const setMany=(entries)=>new Promise((res,rej)=>{const tx=db.transaction('vault','readwrite'),store=tx.objectStore('vault');for(const [k,v] of entries)store.put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error||Error('저장이 중단되었습니다.'));});
+const set=(k,v)=>setMany([[k,v]]);
 const status=s=>{$('status').textContent=s;};
 const mk=(tag,text,cl)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cl)e.className=cl;return e;};
 function validate(x){
@@ -17,7 +18,7 @@ async function derive(pass,salt){const raw=await crypto.subtle.importKey('raw',e
 async function seal(k,bytes){const iv=crypto.getRandomValues(new Uint8Array(12));const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,bytes);return {iv,cipher};}
 async function unseal(k,record){return crypto.subtle.decrypt({name:'AES-GCM',iv:record.iv},k,record.cipher);}
 function busy(x){working=x;for(const b of document.querySelectorAll('#gate button'))b.disabled=x;}
-function lock(){quiz?.clear();pack=null;key=null;known=new Set();selectedTerm=null;$('pageImage').removeAttribute('src');for(const id of ['pageText','pageHeading','pageState','bookTitle','bookMeta','chapters','results','question','answer','termTitle','termDesc','termButtons'])$(id).textContent='';$('chapterFilter').replaceChildren(new Option('전체 분류',''));$('search').value='';const ctx=$('tower').getContext('2d');ctx.clearRect(0,0,$('tower').width,$('tower').height);$('academy').hidden=true;$('gate').hidden=false;$('lock').hidden=true;$('unlockForm').hidden=!manifest;$('unlockPass').value='';$('newPass').value='';$('confirmPass').value='';$('packFile').value='';$('importDetails').open=!manifest;status('잠금 상태입니다.');}
+function lock(){quiz?.clear();pack=null;key=null;known=new Set();selectedTerm=null;$('pageImage').removeAttribute('src');for(const id of ['pageText','pageHeading','pageState','bookTitle','bookMeta','chapters','results','question','answer','termTitle','termDesc','termButtons'])$(id).textContent='';$('chapterFilter').replaceChildren(new Option('전체 분류',''));$('search').value='';const ctx=$('tower').getContext('2d');ctx.clearRect(0,0,$('tower').width,$('tower').height);$('academy').hidden=true;$('gate').hidden=false;$('lock').hidden=true;$('unlockForm').hidden=!manifest||!!deviceKey;$('openLocal').hidden=!manifest||!deviceKey;$('unlockPass').value='';$('packFile').value='';$('importDetails').open=!manifest;status('학습관을 닫았습니다. 저장된 자료와 학습 기록은 유지됩니다.');}
 async function progress(){if(!key)return;const saved=await seal(key,enc.encode(JSON.stringify([...known])));await set('progress',saved);}
 function tab(id){for(const p of document.querySelectorAll('.panel'))p.hidden=p.id!==id;for(const b of $('tabs').children)b.setAttribute('aria-selected',String(b.dataset.tab===id));if(id==='model')drawTower();if(id==='quiz')quiz?.checkDay();}
 function showPage(n){if(!pack)return;page=Math.min(pack.totalPages,Math.max(1,Math.round(Number(n)||1)));const p=pack.pages[page-1];$('pageNum').value=page;$('pageNum').max=pack.totalPages;$('prev').disabled=page===1;$('next').disabled=page===pack.totalPages;$('pageHeading').textContent='PDF '+page+'쪽'+(p.printed==null?' · 표지':' · 인쇄 '+p.printed+'쪽');$('pageState').textContent=p.hasText?'원문 이미지와 추출 텍스트를 함께 확인하세요.':'도면·이미지 중심 페이지입니다. 아래 원문 이미지를 확인하세요.';$('pageImage').src='data:image/jpeg;base64,'+p.image;$('pageText').textContent=p.text||'자동 추출된 텍스트 없음';}
@@ -42,12 +43,41 @@ function drawTower(){if(!pack)return;const c=$('tower'),ctx=c.getContext('2d'), 
  c._segments=lines.map(l=>({id:l.id,a:proj(l.a),b:proj(l.b)}));
 }
 function showPack(x){pack=validate(x);$('bookTitle').textContent=x.title;$('bookMeta').textContent=x.edition+' · 개인 학습용 · 원본 PDF와 쪽수 대조';$('pagesCount').textContent=x.totalPages;$('cardCount').textContent=x.cards.length;renderChapters();$('chapterFilter').replaceChildren(new Option('전체 분류',''));for(const c of x.chapters)$('chapterFilter').append(new Option(c.id+' '+c.title,c.id));$('termButtons').replaceChildren();for(const t of x.terms){const b=mk('button',t.name);b.dataset.term=t.id;b.onclick=()=>selectTerm(t);$('termButtons').append(b);}$('gate').hidden=true;$('academy').hidden=false;$('lock').hidden=false;page=1;cardIndex=0;tab('contents');showPage(1);showCard();quiz?.open();}
-$('importForm').onsubmit=async e=>{e.preventDefault();if(working)return;const f=$('packFile').files[0],pass=$('newPass').value;if(!f||f.size>85000000||pass.length<8||pass!==$('confirmPass').value){status('파일 크기(85MB 이하)와 일치하는 비밀번호 8자 이상을 확인하세요.');return;}if(manifest&&!confirm('이 기기의 기존 학습자료를 새 자료로 교체할까요? 기별대장은 유지됩니다.'))return;busy(true);try{status('자료 검증 및 암호화 중…');const x=validate(JSON.parse(await f.text()));const salt=crypto.getRandomValues(new Uint8Array(16));const k=await derive(pass,salt);const encrypted=await seal(k,enc.encode(JSON.stringify(x)));await set('pack',{salt,...encrypted});manifest=await get('pack');key=k;known=new Set();await progress();$('newPass').value=$('confirmPass').value='';$('packFile').value='';showPack(x);}catch(err){status('등록 실패: '+err.message);}finally{busy(false);}};
-$('unlockForm').onsubmit=async e=>{e.preventDefault();if(working)return;busy(true);try{status('잠금 해제 중…');const k=await derive($('unlockPass').value,manifest.salt);const x=validate(JSON.parse(dec.decode(await unseal(k,manifest))));key=k;known=new Set();try{const p=await get('progress');if(p)known=new Set(JSON.parse(dec.decode(await unseal(k,p))));}catch{}$('unlockPass').value='';showPack(x);}catch{status('비밀번호가 맞지 않거나 암호화 자료를 읽을 수 없습니다.');}finally{busy(false);}};
+async function openStored(k){
+ const x=validate(JSON.parse(dec.decode(await unseal(k,manifest))));
+ key=k;known=new Set();
+ try{const p=await get('progress');if(p)known=new Set(JSON.parse(dec.decode(await unseal(k,p))));}catch{}
+ showPack(x);
+}
+$('openLocal').onclick=async()=>{if(working||!deviceKey)return;busy(true);try{await openStored(deviceKey);}catch(err){status('이 기기에서 자료를 열 수 없습니다: '+err.message);}finally{busy(false);}};
+$('importForm').onsubmit=async e=>{
+ e.preventDefault();if(working)return;
+ const f=$('packFile').files[0];if(!f||f.size>85000000){status('개인용 가이드북 JSON 파일을 선택하세요(85MB 이하).');return;}
+ if(manifest&&!deviceKey&&!key){status('기존 자료를 보존하려면 저장된 비밀번호로 먼저 한 번 열어주세요.');return;}
+ if(manifest&&!confirm('이 기기의 학습자료를 교체할까요? 기존 암기·시험 기록과 기별대장은 유지됩니다.'))return;
+ busy(true);
+ try{
+  status('자료 검증 및 이 기기에 저장 중…');const x=validate(JSON.parse(await f.text()));
+  const k=deviceKey||key||await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const encrypted=await seal(k,enc.encode(JSON.stringify(x)));
+  const salt=manifest?.salt||crypto.getRandomValues(new Uint8Array(16));
+  const next={salt,...encrypted};
+  await setMany([['pack',next],['device-key',k]]);
+  manifest=next;deviceKey=k;await openStored(k);$('packFile').value='';
+ }catch(err){status('등록 실패: '+err.message);}finally{busy(false);}
+};
+$('unlockForm').onsubmit=async e=>{
+ e.preventDefault();if(working||!manifest)return;busy(true);
+ try{status('기존 자료 열기 중…');const k=await derive($('unlockPass').value,manifest.salt);
+ const decrypted=await unseal(k,manifest);validate(JSON.parse(dec.decode(decrypted)));
+ // Reuse the same nonextractable CryptoKey: existing encrypted progress and quiz records remain readable.
+ await set('device-key',k);deviceKey=k;$('unlockPass').value='';await openStored(k);
+ }catch(err){status(err.name==='OperationError'?'비밀번호가 맞지 않거나 암호화 자료를 읽을 수 없습니다.':'자동 열기 등록 실패: '+err.message);}finally{busy(false);}
+};
 $('lock').onclick=$('closeStudy').onclick=lock;$('tabs').onclick=e=>{const id=e.target.dataset.tab;if(id)tab(id);};$('search').oninput=search;$('prev').onclick=()=>showPage(page-1);$('next').onclick=()=>showPage(page+1);$('go').onclick=()=>showPage($('pageNum').value);$('chapterFilter').onchange=$('unknownOnly').onchange=()=>{cardIndex=0;showCard();};$('reveal').onclick=()=>$('answer').hidden=false;$('cardNext').onclick=()=>{cardIndex++;showCard();};$('known').onclick=async()=>{const c=cards()[cardIndex];if(!c)return;known.add(c.id);try{await progress();showCard();}catch{alert('완료 표시 저장 실패');}};$('resetStudy').onclick=async()=>{if(!confirm('암기 완료 표시만 초기화할까요?'))return;known.clear();await progress();showCard();};
 $('rotLeft').onclick=()=>{angle-=.22;drawTower();};$('rotRight').onclick=()=>{angle+=.22;drawTower();};
 $('tower').onclick=e=>{if(!pack)return;const c=$('tower'),r=c.getBoundingClientRect(),x=(e.clientX-r.left)*c.width/r.width,y=(e.clientY-r.top)*c.height/r.height;let match,near=16;for(const s of c._segments||[]){const dx=s.b[0]-s.a[0],dy=s.b[1]-s.a[1],t=Math.max(0,Math.min(1,((x-s.a[0])*dx+(y-s.a[1])*dy)/(dx*dx+dy*dy||1))),dist=Math.hypot(x-s.a[0]-t*dx,y-s.a[1]-t*dy);if(dist<near){near=dist;match=s.id;}}const term=pack.terms.find(t=>t.id===match);if(term)selectTerm(term);};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&pack)lock();});
+document.addEventListener('visibilitychange',()=>{if(!deviceKey&&document.hidden&&pack)lock();});
 const quiz=window.TowerQuizView?.mount({get,set,seal,unseal,key:()=>key,totalPages:()=>pack?.totalPages||297,jump});
-(async()=>{try{if(!crypto.subtle)throw Error('보안 연결(HTTPS)에서 열어주세요.');const open=indexedDB.open('tower-study-private-v1',1);open.onupgradeneeded=()=>open.result.createObjectStore('vault');db=await req(open);manifest=await get('pack');$('unlockForm').hidden=!manifest;$('importDetails').open=!manifest;status(manifest?'개인 자료 등록 완료 · 비밀번호로 열어주세요.':'아직 등록된 학습자료가 없습니다.');}catch(err){status(err.message);busy(true);}})();
+(async()=>{try{if(!crypto.subtle)throw Error('보안 연결(HTTPS)에서 열어주세요.');const open=indexedDB.open('tower-study-private-v1',1);open.onupgradeneeded=()=>open.result.createObjectStore('vault');db=await req(open);manifest=await get('pack');deviceKey=await get('device-key');$('unlockForm').hidden=!manifest||!!deviceKey;$('openLocal').hidden=!manifest||!deviceKey;$('importDetails').open=!manifest;if(manifest&&deviceKey){try{await openStored(deviceKey);}catch(err){status('자동으로 열 수 없습니다. 기존 자료 파일을 보관하고 문의하세요.');}}else status(manifest?'기존 비밀번호로 마지막 한 번 열면 이후 자동으로 열립니다.':'아직 등록된 학습자료가 없습니다.');}catch(err){status(err.message);busy(true);}})();
 })();
