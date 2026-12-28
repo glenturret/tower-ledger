@@ -21,6 +21,6 @@
   }
   return shuffle(result,'daily-'+d).map(q=>({...q,order:shuffle([0,1,2,3,4],'options-'+d+'-'+q.id)}));
  }
- root.TowerQuizCore={day,date,validate,daily,QUOTA};
+ root.TowerQuizCore={day,date,validate,daily,QUOTA,order:(d,id)=>shuffle([0,1,2,3,4],'options-'+d+'-'+id)};
  if(typeof module!=='undefined')module.exports=root.TowerQuizCore;
 })(typeof window!=='undefined'?window:globalThis);
