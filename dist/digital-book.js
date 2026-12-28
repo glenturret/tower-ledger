@@ -2,13 +2,13 @@
  root.TowerDigitalBook={mount(api){
   const $=id=>document.getElementById(id), mk=(tag,text,cl)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cl)e.className=cl;return e;};
   const names={'Ⅰ':'운영업무 기준','Ⅱ':'설계기준','Ⅲ':'시공품질','Ⅳ':'안전관리','Ⅴ':'정비 참고자료'};
-  let pack=null,book=null,page=5,zoom=1;
+  let pack=null,book=null,page=5,zoom=1,activeTopic=null,shownThrough=0;
   const el=$('bookBody'), result=$('bookResults'), index=$('bookChapter');
   const chapterOf=n=>n<24?'Ⅰ':n<49?'Ⅱ':n<60?'Ⅲ':n<115?'Ⅳ':'Ⅴ';
-  function clear(){pack=null;book=null;el.replaceChildren();result.replaceChildren();$('bookState').textContent='';$('bookSearch').value='';}
+  function clear(){pack=null;book=null;activeTopic=null;shownThrough=0;el.replaceChildren();result.replaceChildren();$('bookTopics').replaceChildren();$('bookState').textContent='';$('bookSearch').value='';}
   function valid(raw){return raw&&raw.version===1&&Array.isArray(raw.pages)&&raw.pages.length===pack?.totalPages&&raw.pages.every((p,i)=>p.page===i+1&&Array.isArray(p.blocks));}
-  function setPack(p){pack=p;book=null;page=Math.min(5,p.totalPages);show();}
-  function setBank(b){book=valid(b?.digitalBook)?b.digitalBook:null;show();}
+  function setPack(p){pack=p;book=null;page=Math.min(5,p.totalPages);selectChapter(p.chapters[0]?.id);}
+  function setBank(b){book=valid(b?.digitalBook)?b.digitalBook:null;refresh();}
   function renderTable(block){
    if(!Array.isArray(block.cells)||!Number.isInteger(block.rows)||block.rows<1||block.rows>250||!Number.isInteger(block.cols)||block.cols<1||block.cols>40)return mk('p','표 구조를 확인할 수 없습니다. 원문을 확인하세요.','book-warning');
    const wrap=mk('div',undefined,'book-table-scroll');const table=mk('table',undefined,'book-table');
@@ -54,34 +54,76 @@
    const f=mk('figure',undefined,'book-figure');f.append(mk('h3',d.title),svg,mk('figcaption','2023년판 원문 연결관계 재편집 · 현장 적용은 승인된 최신 기준 참고'));return f;
   }
   function getText(n){return pack?.pages[n-1]?.text||'';}
+  function topics(ch){
+   const c=pack?.chapters.find(c=>c.id===ch);if(!c)return[];
+   return c.sections.filter(t=>Number.isInteger(t.page)&&t.page>=1&&t.page<=pack.totalPages).map((t,i,a)=>({title:t.title,start:t.page,end:Math.min(pack.totalPages,a[i+1]?.page||c.end),chapter:ch}));
+  }
+  function showTopics(ch){
+   const t=$('bookTopics');t.replaceChildren();const list=topics(ch);
+   if(!list.length){t.append(mk('p','대분류를 선택하면 세부 단원과 학습 내용이 나타납니다.'));return;}
+   list.forEach((topic,i)=>{
+    const b=mk('button',undefined,'book-topic');b.dataset.start=String(topic.start);b.setAttribute('aria-pressed',String(activeTopic?.start===topic.start));
+    b.append(mk('span',String(i+1).padStart(2,'0'),'book-topic-number'),mk('strong',topic.title),mk('small','인쇄 '+(topic.start-1)+'~'+(topic.end-1)+'쪽 · 본문 열기 ›'));
+    b.onclick=()=>{selectTopic(topic);el.scrollIntoView({block:'start',behavior:'smooth'});};t.append(b);
+   });
+  }
+  function selectChapter(ch){
+   if(!pack)return;const list=topics(ch);if(list.length)selectTopic(list[0]);else show(1);
+  }
+  function selectTopic(topic){activeTopic=topic;page=topic.start;shownThrough=Math.min(topic.end,topic.start+4);render();}
   function show(n=page){
-   if(!pack)return;page=Math.max(1,Math.min(pack.totalPages,Math.round(Number(n)||5)));const p=book?.pages[page-1];const ch=p?.chapter||chapterOf(page);
-   $('bookPage').value=page;$('bookPage').max=pack.totalPages;$('bookPrev').disabled=page===1;$('bookNext').disabled=page===pack.totalPages;
-   index.value=page<4?'':ch;$('bookPageLabel').textContent='PDF '+page+' / '+pack.totalPages+'쪽'+(page>1?' · 인쇄 '+(page-1)+'쪽':'');
-   $('bookState').textContent=book?'전체 '+book.pages.length+'쪽 본문 재편집 · 표 자동 검증 및 도면 순차 재제작':'기존 자료의 텍스트 읽기 모드 · 새 디지털교재 JSON을 등록하면 표와 새 도면이 나타납니다.';
-   el.className='card book-body book-font-'+zoom;el.replaceChildren();
-   el.append(mk('div',ch+' · '+(names[ch]||''),'book-kicker'),mk('div',p?.checked?'원문 대조 완료':'자동 재편집 · 원문 대조 진행 중',p?.checked?'book-verified':'book-review'));
+   if(!pack)return;activeTopic=null;page=Math.max(1,Math.min(pack.totalPages,Math.round(Number(n)||5)));
+   // A chapter opening is a table of contents, not a lesson. Open that chapter's first subsection.
+   const c=pack.chapters.find(c=>c.start===page);if(c&&topics(c.id).length){selectChapter(c.id);return;}
+   render();
+  }
+  function refresh(){if(pack)render();}
+  function renderPage(n,target){
+   const p=book?.pages[n-1],ch=p?.chapter||chapterOf(n);
+   const meta=mk('div',undefined,'book-page-meta');
+   meta.append(mk('span','PDF '+n+'쪽'+(n>1?' · 인쇄 '+(n-1)+'쪽':''),'book-kicker'),mk('span',p?.checked?'원문 대조 완료':'원문 대조 진행 중',p?.checked?'book-verified':'book-review'));target.append(meta);
    if(p){
-    let count=0;for(const b of p.blocks.slice(0,1200)){
+    for(const b of p.blocks.slice(0,1200)){
      if(!b||typeof b.kind!=='string')continue;
-     if(b.kind==='table'){el.append(renderTable(b));count++;}
-     else if(b.kind==='diagram')el.append(diagram(b));
-     else if(b.kind==='flow')el.append(flow(b));
-     else if(['heading','text','highlight'].includes(b.kind)&&typeof b.text==='string')el.append(mk(b.kind==='heading'?'h3':'p',b.text,b.kind==='highlight'?'book-highlight':'book-'+b.kind));
+     if(b.kind==='table')target.append(renderTable(b));
+     else if(b.kind==='diagram')target.append(diagram(b));
+     else if(b.kind==='flow')target.append(flow(b));
+     else if(['heading','text','highlight'].includes(b.kind)&&typeof b.text==='string')target.append(mk(b.kind==='heading'?'h3':'p',b.text,b.kind==='highlight'?'book-highlight':'book-'+b.kind));
     }
-    if(p.visualReview||p.tableReview||!p.blocks.length||p.textChars<25)el.append(mk('aside','일부 원문 도면·사진 또는 표는 재제작/대조가 아직 필요합니다. 아래 원문에서 누락된 그림·수치·연결 관계를 확인하세요.','book-warning'));
-   }else for(const text of getText(page).split('\n').map(x=>x.replace(/[\ue000-\uf8ff]/g,'').trim()).filter(Boolean))el.append(mk('p',text,'book-text'));
-   const evidence=mk('details',undefined,'book-evidence');evidence.append(mk('summary','대조용 원문 추출 글자 보기'),mk('pre',getText(page)));el.append(evidence);
-   const source=mk('button','원문 근거 열기 · '+page+'쪽','book-source');source.onclick=()=>api.jump(page);el.append(source);
-   const note=mk('p','2023년판 학습용입니다. 실제 현장 작업 시 최신 승인 기준과 절차를 확인하세요.','book-note');el.append(note);
+    if(p.visualReview||p.tableReview||!p.blocks.length||p.textChars<25)target.append(mk('aside','일부 원문 도면·사진 또는 표는 재제작/대조가 아직 필요합니다. 아래 원문에서 누락된 그림·수치·연결 관계를 확인하세요.','book-warning'));
+   }else for(const text of getText(n).split('\n').map(x=>x.replace(/[\ue000-\uf8ff]/g,'').trim()).filter(Boolean))target.append(mk('p',text,'book-text'));
+   const evidence=mk('details',undefined,'book-evidence');evidence.append(mk('summary','대조용 원문 추출 글자 보기'),mk('pre',getText(n)));target.append(evidence);
+   const source=mk('button','원문 근거 열기 · 인쇄 '+(n-1)+'쪽','book-source');source.onclick=()=>api.jump(n);target.append(source);
+  }
+  function render(){
+   if(!pack)return;const ch=activeTopic?.chapter||chapterOf(page);
+   index.value=page<4?'':ch;showTopics(page<4?'':ch);
+   $('bookPage').value=page;$('bookPage').max=pack.totalPages;$('bookPrev').disabled=page===1;$('bookNext').disabled=page===pack.totalPages;
+   $('bookPageLabel').textContent=activeTopic?'단원 본문 · 인쇄 '+(activeTopic.start-1)+'~'+(shownThrough-1)+'쪽 표시 (전체 '+(activeTopic.end-activeTopic.start+1)+'쪽)':'PDF '+page+' / '+pack.totalPages+'쪽'+(page>1?' · 인쇄 '+(page-1)+'쪽':'');
+   $('bookState').textContent=book?'전체 '+book.pages.length+'쪽 본문 재편집 · 표 자동 검증 및 도면 순차 재제작':'기존 자료의 텍스트 읽기 모드 · 교재 업데이트에서 최신 디지털교재 JSON 등록';
+   el.className='card book-body book-font-'+zoom;el.replaceChildren();el.append(mk('div',ch+' · '+(names[ch]||''),'book-kicker'));
+   if(activeTopic){
+     el.append(mk('h2',activeTopic.title,'book-topic-title'),mk('p','이 단원의 실제 본문과 표입니다. 원문 페이지가 나뉘는 곳은 누락 방지를 위해 경계 쪽도 포함합니다.','book-note'));
+     for(let n=activeTopic.start;n<=shownThrough;n++){const card=mk('section',undefined,'book-page-section');renderPage(n,card);el.append(card);}
+     if(shownThrough<activeTopic.end){
+       const more=mk('button','이 단원 이어 읽기 · 다음 '+Math.min(5,activeTopic.end-shownThrough)+'쪽 ↓','book-more');
+       more.onclick=()=>{shownThrough=Math.min(activeTopic.end,shownThrough+5);const old=el.querySelector?.('.book-more');render();};el.append(more);
+     }
+     const next=topics(ch).find(t=>t.start>activeTopic.start);
+     if(next){const b=mk('button','다음 단원: '+next.title+' ›','book-more');b.onclick=()=>{selectTopic(next);el.scrollIntoView({block:'start'});};el.append(b);}
+   }else{
+    renderPage(page,el);
+    if(page<4){for(const c of pack.chapters){const b=mk('button',c.id+' '+c.title+' · 본문 열기','book-more');b.onclick=()=>selectChapter(c.id);el.append(b);}}
+   }
+   el.append(mk('p','2023년판 학습용입니다. 실제 현장 작업 시 최신 승인 기준과 절차를 확인하세요.','book-note'));
   }
   function search(){const q=$('bookSearch').value.trim().toLowerCase();result.replaceChildren();if(!q||!pack)return;let hits=0;
    for(let i=1;i<=pack.totalPages;i++){const txt=getText(i);if((txt||'').toLowerCase().includes(q)){hits++;if(hits<=100){const at=txt.toLowerCase().indexOf(q),b=mk('button','PDF '+i+'쪽 · '+txt.slice(Math.max(0,at-22),at+q.length+44).replace(/\s+/g,' '),'result');b.onclick=()=>{show(i);el.scrollIntoView({block:'start'});};result.append(b);}}}
    if(!hits)result.append(mk('p','검색 결과가 없습니다.'));else result.append(mk('p',hits+'쪽에서 검색됨'));
   }
   $('bookPrev').onclick=()=>show(page-1);$('bookNext').onclick=()=>show(page+1);$('bookGo').onclick=()=>show($('bookPage').value);
-  index.onchange=()=>show(({'Ⅰ':4,'Ⅱ':24,'Ⅲ':49,'Ⅳ':60,'Ⅴ':115})[index.value]||1);
-  $('bookSearch').oninput=search;$('bookSmaller').onclick=()=>{zoom=Math.max(0,zoom-1);show();};$('bookLarger').onclick=()=>{zoom=Math.min(2,zoom+1);show();};
+  index.onchange=()=>selectChapter(index.value);
+  $('bookSearch').oninput=search;$('bookSmaller').onclick=()=>{zoom=Math.max(0,zoom-1);refresh();};$('bookLarger').onclick=()=>{zoom=Math.min(2,zoom+1);refresh();};
   $('bookImport').onclick=api.quiz;
   return{setPack,setBank,clear,show};
  }};
