@@ -2,12 +2,17 @@
  root.TowerDigitalBook={mount(api){
   const $=id=>document.getElementById(id), mk=(tag,text,cl)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cl)e.className=cl;return e;};
   const names={'Ⅰ':'운영업무 기준','Ⅱ':'설계기준','Ⅲ':'시공품질','Ⅳ':'안전관리','Ⅴ':'정비 참고자료'};
-  let pack=null,book=null,page=5,zoom=1,activeTopic=null,shownThrough=0;
+  let pack=null,book=null,page=5,zoom=1,activeTopic=null,shownThrough=0,done=new Set(),gen=0,focus=false;
+  const enc=new TextEncoder(),dec=new TextDecoder();let saveTail=Promise.resolve();
   const el=$('bookBody'), result=$('bookResults'), index=$('bookChapter');
   const chapterOf=n=>n<24?'Ⅰ':n<49?'Ⅱ':n<60?'Ⅲ':n<115?'Ⅳ':'Ⅴ';
-  function clear(){pack=null;book=null;activeTopic=null;shownThrough=0;el.replaceChildren();result.replaceChildren();$('bookTopics').replaceChildren();$('bookState').textContent='';$('bookSearch').value='';}
+  function clear(){gen++;done=new Set();focus=false;$('book').classList.toggle('book-focus',false);$('bookFocus').textContent='집중 읽기';$('bookFocus').setAttribute('aria-pressed','false');pack=null;book=null;activeTopic=null;shownThrough=0;el.replaceChildren();result.replaceChildren();$('bookTopics').replaceChildren();$('bookState').textContent='';$('bookSearch').value='';}
   function valid(raw){return raw&&raw.version===1&&Array.isArray(raw.pages)&&raw.pages.length===pack?.totalPages&&raw.pages.every((p,i)=>p.page===i+1&&Array.isArray(p.blocks));}
-  function setPack(p){pack=p;book=null;page=Math.min(5,p.totalPages);selectChapter(p.chapters[0]?.id);}
+  function setPack(p){pack=p;book=null;done=new Set();page=Math.min(5,p.totalPages);activeTopic=topics(p.chapters[0]?.id)[0]||null;shownThrough=activeTopic?Math.min(activeTopic.end,activeTopic.start+4):page;render();restore();}
+  async function restore(){const epoch=++gen,k=api.key?.();if(!k)return;try{const r=await api.get('book-study-progress');if(!r||epoch!==gen)return;const d=JSON.parse(dec.decode(await api.unseal(k,r)));if(epoch!==gen||!pack)return;done=new Set((d.done||[]).filter(Number.isInteger));if(Number.isInteger(d.last)){const ch=chapterOf(d.last),topic=topics(ch).find(t=>t.start===d.last);if(topic){activeTopic=topic;page=topic.start;shownThrough=Math.min(topic.end,Math.max(topic.start,Number(d.through)||topic.start+4));}}render();}catch{}}
+  function saveProgress(){const k=api.key?.();if(!k)return Promise.resolve();const bytes=enc.encode(JSON.stringify({done:[...done],last:activeTopic?.start??null,through:shownThrough}));const next=saveTail.catch(()=>{}).then(async()=>api.set('book-study-progress',await api.seal(k,bytes)));saveTail=next;return next;}
+  function persist(){saveProgress().catch(()=>{});}
+
   function setBank(b){book=valid(b?.digitalBook)?b.digitalBook:null;refresh();}
   function renderTable(block){
    if(!Array.isArray(block.cells)||!Number.isInteger(block.rows)||block.rows<1||block.rows>250||!Number.isInteger(block.cols)||block.cols<1||block.cols>40)return mk('p','표 구조를 확인할 수 없습니다. 원문을 확인하세요.','book-warning');
@@ -59,18 +64,18 @@
    return c.sections.filter(t=>Number.isInteger(t.page)&&t.page>=1&&t.page<=pack.totalPages).map((t,i,a)=>({title:t.title,start:t.page,end:Math.min(pack.totalPages,a[i+1]?.page||c.end),chapter:ch}));
   }
   function showTopics(ch){
-   const t=$('bookTopics');t.replaceChildren();const list=topics(ch);
-   if(!list.length){t.append(mk('p','대분류를 선택하면 세부 단원과 학습 내용이 나타납니다.'));return;}
+   const t=$('bookTopics'),sel=$('bookTopicSelect');t.replaceChildren();sel.replaceChildren();const list=topics(ch);
+   if(!list.length){const op=mk('option','대분류 선택');op.value='';sel.append(op);t.append(mk('p','대분류를 선택하면 세부 단원이 나타납니다.'));return;}
    list.forEach((topic,i)=>{
-    const b=mk('button',undefined,'book-topic');b.dataset.start=String(topic.start);b.setAttribute('aria-pressed',String(activeTopic?.start===topic.start));
-    b.append(mk('span',String(i+1).padStart(2,'0'),'book-topic-number'),mk('strong',topic.title),mk('small','인쇄 '+(topic.start-1)+'~'+(topic.end-1)+'쪽 · 본문 열기 ›'));
+    const op=mk('option',(done.has(topic.start)?'✓ ':'')+String(i+1)+'. '+topic.title);op.value=String(topic.start);sel.append(op);const b=mk('button',undefined,'book-topic');b.dataset.start=String(topic.start);b.setAttribute('aria-pressed',String(activeTopic?.start===topic.start));
+    b.append(mk('span',String(i+1).padStart(2,'0'),'book-topic-number'),mk('strong',topic.title),mk('small',(done.has(topic.start)?'정독 완료 · ':'')+'인쇄 '+(topic.start-1)+'~'+(topic.end-1)+'쪽'));
     b.onclick=()=>{selectTopic(topic);el.scrollIntoView({block:'start',behavior:'smooth'});};t.append(b);
-   });
+   });sel.value=String(activeTopic?.start||list.find(t=>page>=t.start&&page<=t.end)?.start||list[0].start);
   }
   function selectChapter(ch){
    if(!pack)return;const list=topics(ch);if(list.length)selectTopic(list[0]);else show(1);
   }
-  function selectTopic(topic){activeTopic=topic;page=topic.start;shownThrough=Math.min(topic.end,topic.start+4);render();}
+  function selectTopic(topic){activeTopic=topic;page=topic.start;shownThrough=Math.min(topic.end,topic.start+4);render();persist();}
   function show(n=page){
    if(!pack)return;activeTopic=null;page=Math.max(1,Math.min(pack.totalPages,Math.round(Number(n)||5)));
    // A chapter opening is a table of contents, not a lesson. Open that chapter's first subsection.
@@ -97,7 +102,7 @@
   }
   function render(){
    if(!pack)return;const ch=activeTopic?.chapter||chapterOf(page);
-   index.value=page<4?'':ch;showTopics(page<4?'':ch);
+   index.value=page<4?'':ch;showTopics(page<4?'':ch);const total=pack.chapters.reduce((n,c)=>n+c.sections.length,0),reviewed=book?.pages.filter(p=>p.checked).length||0;$('bookLearned').textContent=done.size+' / '+total;$('bookLearnedBar').max=total;$('bookLearnedBar').value=done.size;$('bookReviewed').textContent=reviewed+' / '+pack.totalPages;$('bookReviewedBar').max=pack.totalPages;$('bookReviewedBar').value=reviewed;
    $('bookPage').value=page;$('bookPage').max=pack.totalPages;$('bookPrev').disabled=page===1;$('bookNext').disabled=page===pack.totalPages;
    $('bookPageLabel').textContent=activeTopic?'단원 본문 · 인쇄 '+(activeTopic.start-1)+'~'+(shownThrough-1)+'쪽 표시 (전체 '+(activeTopic.end-activeTopic.start+1)+'쪽)':'PDF '+page+' / '+pack.totalPages+'쪽'+(page>1?' · 인쇄 '+(page-1)+'쪽':'');
    $('bookState').textContent=book?'전체 '+book.pages.length+'쪽 본문 재편집 · 표 자동 검증 및 도면 순차 재제작':'기존 자료의 텍스트 읽기 모드 · 교재 업데이트에서 최신 디지털교재 JSON 등록';
@@ -107,8 +112,9 @@
      for(let n=activeTopic.start;n<=shownThrough;n++){const card=mk('section',undefined,'book-page-section');renderPage(n,card);el.append(card);}
      if(shownThrough<activeTopic.end){
        const more=mk('button','이 단원 이어 읽기 · 다음 '+Math.min(5,activeTopic.end-shownThrough)+'쪽 ↓','book-more');
-       more.onclick=()=>{shownThrough=Math.min(activeTopic.end,shownThrough+5);const old=el.querySelector?.('.book-more');render();};el.append(more);
+       more.onclick=()=>{shownThrough=Math.min(activeTopic.end,shownThrough+5);render();persist();};el.append(more);
      }
+     if(shownThrough>=activeTopic.end){const studied=mk('button',done.has(activeTopic.start)?'✓ 정독 완료 · 표시 취소':'이 단원 정독 완료','book-done');studied.onclick=async()=>{const id=activeTopic.start,was=done.has(id);if(was)done.delete(id);else done.add(id);try{await saveProgress();render();}catch(e){if(was)done.add(id);else done.delete(id);alert('정독 기록을 저장하지 못했습니다.');}};el.append(studied);}
      const next=topics(ch).find(t=>t.start>activeTopic.start);
      if(next){const b=mk('button','다음 단원: '+next.title+' ›','book-more');b.onclick=()=>{selectTopic(next);el.scrollIntoView({block:'start'});};el.append(b);}
    }else{
@@ -122,7 +128,9 @@
    if(!hits)result.append(mk('p','검색 결과가 없습니다.'));else result.append(mk('p',hits+'쪽에서 검색됨'));
   }
   $('bookPrev').onclick=()=>show(page-1);$('bookNext').onclick=()=>show(page+1);$('bookGo').onclick=()=>show($('bookPage').value);
-  index.onchange=()=>selectChapter(index.value);
+  index.onchange=()=>selectChapter(index.value);$('bookTopicSelect').onchange=()=>{const t=topics(index.value).find(t=>t.start===Number($('bookTopicSelect').value));if(t){selectTopic(t);el.scrollIntoView({block:'start'});}};
+  $('bookFocus').onclick=()=>{focus=!focus;$('book').classList.toggle('book-focus',focus);$('bookFocus').setAttribute('aria-pressed',String(focus));$('bookFocus').textContent=focus?'집중 종료':'집중 읽기';};
+
   $('bookSearch').oninput=search;$('bookSmaller').onclick=()=>{zoom=Math.max(0,zoom-1);refresh();};$('bookLarger').onclick=()=>{zoom=Math.min(2,zoom+1);refresh();};
   $('bookImport').onclick=api.quiz;
   return{setPack,setBank,clear,show};
