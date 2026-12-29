@@ -12,19 +12,19 @@ function buildTower(state,activePair){
   const parts = [];
   const targets = [];
   const lamps = [];
-  const steel = ['#283f51','#60798a','#d6e4eb'];
+  const steel = ['#35414a','#60798a','#dce4e7'];
   const eco = ['#769a42','#acd36e','#d9efad'];
   const orange = ['#94351e','#ed5827','#ffb179'];
   const white = ['#8297a0','#f4f7f7','#fff'];
-  const glass = ['#103f47','#438982','#a5dbce'];
+  const glass = ['#103f47','#438982','#c0eadb'];
   const gold = ['#9e4814','#f59923','#ffe9a5'];
   function paint(y){
     if(state.towerPaintColor==='친환경') return eco;
     if(state.towerPaintColor==='항공도장') return Math.floor(y*7/101)%2 ? white : orange;
     return steel;
   }
-  function beam(a,b,width=.27,color=paint((a[1]+b[1])/2)){
-    parts.push({points:[a,b],width,color});
+  function beam(a,b,width=.27,color=paint((a[1]+b[1])/2),shape){
+    parts.push({points:[a,b],width,color,shape});
   }
   function face(points,color){ parts.push({points,color}); }
   function label(point,text,color){ parts.push({points:[point],text,color}); }
@@ -154,14 +154,17 @@ function buildTower(state,activePair){
     }
   }
   function string(a,b,count,color,scale){
-    beam(a,b,.32,steel);
+    beam(a,b,.32,steel,'round');
     // Keep each glass disc perpendicular to its string as the camera rotates.
     for(let j=1;j<=count;j++){
       const t=j/(count+1);
       parts.push({points:[mix(a,b,t),mix(a,b,t+.01)],disc:scale,color});
     }
-    beam(a,mix(a,b,.06),.56,steel);
-    beam(mix(a,b,.94),b,.56,steel);
+    // Rounded socket/clevis end hardware, aligned with the insulator axis.
+    for(const [start,end] of [[a,b],[b,a]]){
+      beam(start,mix(start,end,.055),.53,steel,'round');
+      beam(mix(start,end,.055),mix(start,end,.09),.72,steel,'round');
+    }
   }
   const tension = state.insulatorType==='내장';
   const vShape = !state.stringSides&&state.stringArrangement==='V';
@@ -501,7 +504,7 @@ function draw(canvas,{parts,pole,baseWidth=12,targets,four,lamps=[],aviation=fal
   ctx.fillRect(0,horizon+scale*7,width,height);
   let seed=42;
   function random(){seed=seed*16807%2147483647;return seed/2147483647}
-  for(let i=0;i<2800;i++){
+  for(let i=0;i<Math.min(1100,Math.round(width*2));i++){
     const x=random()*width,y=baseY+(random()*23-7)*scale;
     ctx.fillStyle=i%2?'#26361d33':'#c5d8ec28';
     ctx.fillRect(x,y,random()*scale,.75);

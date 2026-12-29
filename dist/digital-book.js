@@ -3,17 +3,17 @@
   const $=id=>document.getElementById(id), mk=(tag,text,cl)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cl)e.className=cl;return e;};
   const names={'Ⅰ':'운영업무 기준','Ⅱ':'설계기준','Ⅲ':'시공품질','Ⅳ':'안전관리','Ⅴ':'정비 참고자료'};
   let pack=null,book=null,page=5,zoom=1,activeTopic=null,shownThrough=0,done=new Set(),gen=0,focus=false;
-  const enc=new TextEncoder(),dec=new TextDecoder();let saveTail=Promise.resolve();
+  const enc=new TextEncoder(),dec=new TextDecoder();let saveTail=Promise.resolve(), pageCache=new Map(), cacheTopic=null, searchIndex=null;
   const el=$('bookBody'), result=$('bookResults'), index=$('bookChapter');
   const chapterOf=n=>n<24?'Ⅰ':n<49?'Ⅱ':n<60?'Ⅲ':n<115?'Ⅳ':'Ⅴ';
-  function clear(){gen++;done=new Set();focus=false;$('book').classList.toggle('book-focus',false);$('bookFocus').textContent='집중 읽기';$('bookFocus').setAttribute('aria-pressed','false');pack=null;book=null;activeTopic=null;shownThrough=0;el.replaceChildren();result.replaceChildren();$('bookTopics').replaceChildren();$('bookState').textContent='';$('bookSearch').value='';}
+  function clear(){pageCache.clear();cacheTopic=null;searchIndex=null;gen++;done=new Set();focus=false;$('book').classList.toggle('book-focus',false);$('bookFocus').textContent='집중 읽기';$('bookFocus').setAttribute('aria-pressed','false');pack=null;book=null;activeTopic=null;shownThrough=0;el.replaceChildren();result.replaceChildren();$('bookTopics').replaceChildren();$('bookState').textContent='';$('bookSearch').value='';}
   function valid(raw){return raw&&raw.version===1&&Array.isArray(raw.pages)&&raw.pages.length===pack?.totalPages&&raw.pages.every((p,i)=>p.page===i+1&&Array.isArray(p.blocks));}
-  function setPack(p){pack=p;book=null;done=new Set();page=Math.min(5,p.totalPages);activeTopic=topics(p.chapters[0]?.id)[0]||null;shownThrough=activeTopic?Math.min(activeTopic.end,activeTopic.start+4):page;render();restore();}
+  function setPack(p){pageCache.clear();cacheTopic=null;searchIndex=null;pack=p;book=null;done=new Set();page=Math.min(5,p.totalPages);activeTopic=topics(p.chapters[0]?.id)[0]||null;shownThrough=activeTopic?Math.min(activeTopic.end,activeTopic.start+4):page;render();restore();}
   async function restore(){const epoch=++gen,k=api.key?.();if(!k)return;try{const r=await api.get('book-study-progress');if(!r||epoch!==gen)return;const d=JSON.parse(dec.decode(await api.unseal(k,r)));if(epoch!==gen||!pack)return;done=new Set((d.done||[]).filter(Number.isInteger));if(Number.isInteger(d.last)){const ch=chapterOf(d.last),topic=topics(ch).find(t=>t.start===d.last);if(topic){activeTopic=topic;page=topic.start;shownThrough=Math.min(topic.end,Math.max(topic.start,Number(d.through)||topic.start+4));}}render();}catch{}}
   function saveProgress(){const k=api.key?.();if(!k)return Promise.resolve();const bytes=enc.encode(JSON.stringify({done:[...done],last:activeTopic?.start??null,through:shownThrough}));const next=saveTail.catch(()=>{}).then(async()=>api.set('book-study-progress',await api.seal(k,bytes)));saveTail=next;return next;}
   function persist(){saveProgress().catch(()=>{});}
 
-  function setBank(b){book=valid(b?.digitalBook)?b.digitalBook:null;refresh();}
+  function setBank(b){const next=valid(b?.digitalBook)?b.digitalBook:null;if(book===next)return;book=next;pageCache.clear();cacheTopic=null;searchIndex=null;refresh();}
   function renderTable(block){
    if(!Array.isArray(block.cells)||!Number.isInteger(block.rows)||block.rows<1||block.rows>250||!Number.isInteger(block.cols)||block.cols<1||block.cols>40)return mk('p','표 구조를 확인할 수 없습니다. 원문을 확인하세요.','book-warning');
    const wrap=mk('div',undefined,'book-table-scroll');const table=mk('table',undefined,'book-table');
@@ -127,7 +127,7 @@
     }
     if(p.visualReview||p.tableReview||!p.blocks.length||p.textChars<25)target.append(mk('aside','일부 원문 도면·사진 또는 표는 재제작/대조가 아직 필요합니다. 아래 원문에서 누락된 그림·수치·연결 관계를 확인하세요.','book-warning'));
    }else for(const text of getText(n).split('\n').map(x=>x.replace(/[\ue000-\uf8ff]/g,'').trim()).filter(Boolean))target.append(mk('p',text,'book-text'));
-   const evidence=mk('details',undefined,'book-evidence');evidence.append(mk('summary','대조용 원문 추출 글자 보기'),mk('pre',getText(n)));target.append(evidence);
+   const evidence=mk('details',undefined,'book-evidence');evidence.append(mk('summary','대조용 원문 추출 글자 보기'));evidence.ontoggle=()=>{if(evidence.open&&evidence.children.length===1)evidence.append(mk('pre',getText(n)));};target.append(evidence);
    const source=mk('button','원문 근거 열기 · 인쇄 '+(n-1)+'쪽','book-source');source.onclick=()=>api.jump(n);target.append(source);
   }
   function render(){
@@ -136,10 +136,12 @@
    $('bookPage').value=page;$('bookPage').max=pack.totalPages;$('bookPrev').disabled=page===1;$('bookNext').disabled=page===pack.totalPages;
    $('bookPageLabel').textContent=activeTopic?'단원 본문 · 인쇄 '+(activeTopic.start-1)+'~'+(shownThrough-1)+'쪽 표시 (전체 '+(activeTopic.end-activeTopic.start+1)+'쪽)':'PDF '+page+' / '+pack.totalPages+'쪽'+(page>1?' · 인쇄 '+(page-1)+'쪽':'');
    $('bookState').textContent=book?'전체 '+book.pages.length+'쪽 본문 재편집 · 표 자동 검증 및 도면 순차 재제작':'기존 자료의 텍스트 읽기 모드 · 교재 업데이트에서 최신 디지털교재 JSON 등록';
+   const cacheKey=activeTopic?.start??'single:'+page;
+   if(cacheTopic!==cacheKey){pageCache.clear();cacheTopic=cacheKey;}
    el.className='card book-body book-font-'+zoom;el.replaceChildren();el.append(mk('div',ch+' · '+(names[ch]||''),'book-kicker'));
    if(activeTopic){
      el.append(mk('h2',activeTopic.title,'book-topic-title'),mk('p','이 단원의 실제 본문과 표입니다. 원문 페이지가 나뉘는 곳은 누락 방지를 위해 경계 쪽도 포함합니다.','book-note'));
-     for(let n=activeTopic.start;n<=shownThrough;n++){const card=mk('section',undefined,'book-page-section');renderPage(n,card);el.append(card);}
+     for(let n=activeTopic.start;n<=shownThrough;n++){let card=pageCache.get(n);if(!card){card=mk('section',undefined,'book-page-section');renderPage(n,card);pageCache.set(n,card);}el.append(card);}
      if(shownThrough<activeTopic.end){
        const more=mk('button','이 단원 이어 읽기 · 다음 '+Math.min(5,activeTopic.end-shownThrough)+'쪽 ↓','book-more');
        more.onclick=()=>{shownThrough=Math.min(activeTopic.end,shownThrough+5);render();persist();};el.append(more);
@@ -154,14 +156,18 @@
    el.append(mk('p','2023년판 학습용입니다. 실제 현장 작업 시 최신 승인 기준과 절차를 확인하세요.','book-note'));
   }
   function search(){const q=$('bookSearch').value.trim().toLowerCase();result.replaceChildren();if(!q||!pack)return;let hits=0;
-   for(let i=1;i<=pack.totalPages;i++){const txt=getText(i);if((txt||'').toLowerCase().includes(q)){hits++;if(hits<=100){const at=txt.toLowerCase().indexOf(q),b=mk('button','PDF '+i+'쪽 · '+txt.slice(Math.max(0,at-22),at+q.length+44).replace(/\s+/g,' '),'result');b.onclick=()=>{show(i);el.scrollIntoView({block:'start'});};result.append(b);}}}
+   if(!searchIndex)searchIndex=pack.pages.map((p,i)=>{
+     const digital=(book?.pages[i]?.blocks||[]).flatMap(b=>[b.text,b.caption,b.title,...(Array.isArray(b.cells)?b.cells.map(c=>c.text):[])]).filter(t=>typeof t==='string').join(' ');
+     const txt=[digital,p.text||''].filter(Boolean).join(' ');return {txt,lower:txt.toLowerCase()};
+   });
+   for(let i=1;i<=pack.totalPages;i++){const {txt,lower}=searchIndex[i-1];const at=lower.indexOf(q);if(at>=0){hits++;if(hits<=100){const b=mk('button','PDF '+i+'쪽 · '+txt.slice(Math.max(0,at-22),at+q.length+44).replace(/\s+/g,' '),'result');b.onclick=()=>{show(i);el.scrollIntoView({block:'start'});};result.append(b);}}}
    if(!hits)result.append(mk('p','검색 결과가 없습니다.'));else result.append(mk('p',hits+'쪽에서 검색됨'));
   }
   $('bookPrev').onclick=()=>show(page-1);$('bookNext').onclick=()=>show(page+1);$('bookGo').onclick=()=>show($('bookPage').value);
   index.onchange=()=>selectChapter(index.value);$('bookTopicSelect').onchange=()=>{const t=topics(index.value).find(t=>t.start===Number($('bookTopicSelect').value));if(t){selectTopic(t);el.scrollIntoView({block:'start'});}};
   $('bookFocus').onclick=()=>{focus=!focus;$('book').classList.toggle('book-focus',focus);$('bookFocus').setAttribute('aria-pressed',String(focus));$('bookFocus').textContent=focus?'집중 종료':'집중 읽기';};
 
-  $('bookSearch').oninput=search;$('bookSmaller').onclick=()=>{zoom=Math.max(0,zoom-1);refresh();};$('bookLarger').onclick=()=>{zoom=Math.min(2,zoom+1);refresh();};
+  $('bookSearch').oninput=search;$('bookSmaller').onclick=()=>{zoom=Math.max(0,zoom-1);el.className='card book-body book-font-'+zoom;};$('bookLarger').onclick=()=>{zoom=Math.min(2,zoom+1);el.className='card book-body book-font-'+zoom;};
   $('bookImport').onclick=api.quiz;
   return{setPack,setBank,clear,show};
  }};

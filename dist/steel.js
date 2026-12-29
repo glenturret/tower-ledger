@@ -13,7 +13,8 @@ window.renderSteel = (()=>{
     sun.target.position.y=42;
     sun.castShadow=true;
     Object.assign(sun.shadow.camera,{left:-60,right:60,bottom:-64,top:64,near:1,far:240});
-    sun.shadow.mapSize.set(2048,2048);
+    const shadowSize=window.innerWidth<600?1024:2048;
+    sun.shadow.mapSize.set(shadowSize,shadowSize);
     sun.shadow.normalBias=.055;
     sun.shadow.bias=-.00015;
     scene.add(sun,sun.target,new T.HemisphereLight(0xe5f2ff,0x968677,1.65));
@@ -37,8 +38,8 @@ window.renderSteel = (()=>{
     }
     tower=new T.Group();
     scene.add(tower);
-    const steel=new T.MeshStandardMaterial({metalness:.23,roughness:.42});
-    const glass=new T.MeshPhysicalMaterial({clearcoat:1,roughness:.15,metalness:.12});
+    const steel=new T.MeshStandardMaterial({metalness:.35,roughness:.38});
+    const glass=new T.MeshPhysicalMaterial({clearcoat:1,clearcoatRoughness:.18,roughness:.23,metalness:.05});
     const groups=new Map();
     const axis=vec([0,1,0]);
     function piece(type,pos,q,w,h,d,color){
@@ -46,7 +47,7 @@ window.renderSteel = (()=>{
       groups.get(type).push([new T.Matrix4().compose(pos,q,vec([w,h,d])),new T.Color(color)]);
     }
     const verts=[],colors=[];
-    for(const {points,width,color,disc,text} of parts){
+    for(const {points,width,color,disc,text,shape} of parts){
       if(text)continue;
       if(!width&&!disc){
         for(let i=2;i<points.length;i++){
@@ -65,23 +66,23 @@ window.renderSteel = (()=>{
         piece('bell',center,q,disc,.29*disc,disc,color[1]);
         piece('rim',center,q,disc,.065*disc,disc,color[2]);
         piece('rod',offset(0,.19*disc,0),q,.51*disc,.31*disc,.51*disc,0x74828a);
-      }else if(width<.24||width>1||color[1]==='#637c8a'){
+      }else if(shape==='round'||width<.24||width>1||color[1]==='#637c8a'){
         piece('rod',center,q,width,len,width,color[1]);
       }else{
-        const c=color[1]==='#60798a'?0x99a3a9:color[1];
+        const c=color[1]==='#60798a'?0x9da7ac:color[1];
         const w=width*.95,t=w*.2;
         piece('angle',offset(0,0,-(w-t)/2),q,w,len,t,c);
         piece('angle',offset(-(w-t)/2,0,0),q,t,len,w,c);
         if(width>=.42&&len>3){
           for(const sign of [-1,1]){
             const p=offset(0,sign*(len/2-w*.55),0);
-            piece('bolt',p,q,w*.32,w*.32,w*.32,0x57606b);
+            piece('bolt',p,q,w*.55,w*.35,w*.55,0x6e777d);
           }
         }
       }
     }
     const profiles={
-      angle:()=>new T.BoxGeometry(),bolt:()=>new T.IcosahedronGeometry(1),
+      angle:()=>new T.BoxGeometry(),bolt:()=>new T.CylinderGeometry(.5,.5,.75,6),
       rod:()=>new T.CylinderGeometry(.5,.5,1,8),
       bell:()=>new T.CylinderGeometry(.44,1,1,16),
       rim:()=>new T.CylinderGeometry(1,1,1,16)

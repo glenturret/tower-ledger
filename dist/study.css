@@ -26,3 +26,8 @@ main{max-width:1240px;padding:14px 20px 32px}header{background:#173c31}header h1
 
 /* Core memorisation is readable typed content, not cropped PDF photos. */
 .lesson-entry-grid{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.lesson-entry{padding:17px;background:#fff;border:1px solid #d4e2d6}.lesson-entry strong{font-size:19px;letter-spacing:-.02em}.lesson-entry p{font-size:17px;line-height:1.85;color:#234237}.lesson-entry button{font-size:13px;min-height:35px;padding:7px 10px;color:#245f4a}.lesson-overview{font-size:18px;line-height:1.8}.lesson-key{font-size:17px;line-height:1.75}.lesson-trap p{font-size:16px;line-height:1.8}@media(max-width:560px){.lesson-entry-grid{grid-template-columns:1fr;gap:9px}.lesson-entry{padding:14px}.lesson-entry p{font-size:17px;line-height:1.8}.lesson-entry button{font-size:12px}}
+
+/* Mobile: larger readable text and deferred layout of offscreen textbook pages. */
+.book-page-section{content-visibility:auto;contain-intrinsic-size:auto 650px}
+.book-page-section:focus-within{content-visibility:visible}
+@media(max-width:850px){.book-font-1{font-size:18px}.book-font-2{font-size:22px}.book-body{line-height:1.9;padding:15px}.book-table{font-size:.9em}.book-reading-bar button,.book-import,.book-source{min-height:44px}.book-page-meta .book-kicker,.book-verified,.book-review{font-size:12px}.book-warning{font-size:13px}.book-evidence{font-size:13px}}
