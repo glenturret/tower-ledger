@@ -25,7 +25,12 @@
    const d=C.day(),date=C.date(d),existing=history[date];
    if(existing&&Array.isArray(existing.ids)&&existing.ids.length===50){
      const map=new Map(bank.questions.map(q=>[q.id,q]));
-     if(existing.ids.every(id=>map.has(id))){questions=existing.ids.map(id=>({...map.get(id),order:C.order(d,id)}));today=existing;}
+     if(existing.ids.every(id=>map.has(id))){
+       const premium=C.daily(bank,d);
+       const unattempted=Object.keys(existing.answers||{}).length===0;
+       const upgraded=unattempted&&premium.every(q=>q.difficulty==='advanced')&&existing.ids.some(id=>map.get(id).difficulty!=='advanced');
+       if(!upgraded){questions=existing.ids.map(id=>({...map.get(id),order:C.order(d,id)}));today=existing;}
+     }
    }
    if(!today||today.date!==date||questions.length!==50){questions=C.daily(bank,d);today={date,bankTitle:bank.title,ids:questions.map(q=>q.id),answers:{}};history[date]=today;}
    position=questions.findIndex(q=>!(q.id in today.answers));if(position<0)position=49;
@@ -39,7 +44,7 @@
  function render(){
    $('quizImport').hidden=!!bank;$('quizExam').hidden=!bank;
    if(!bank||!today)return;
-   $('quizBankMeta').textContent=bank.title+' · '+bank.questions.length+'문제 · 오늘 '+today.date+' (한국시간)';
+   $('quizBankMeta').textContent=bank.title+' · '+bank.questions.length+'문제 · 실전형 '+questions.filter(q=>q.difficulty==='advanced').length+'/50 · 오늘 '+today.date+' (한국시간)';
    const answered=count(),correct=Object.values(today.answers).filter(x=>x.correct).length;
    $('quizProgress').textContent='진행 '+answered+'/50 · 정답 '+correct+'개 · '+(correct*2)+'점';
    $('quizBar').value=answered;$('quizBar').max=50;
@@ -61,7 +66,7 @@
    renderHistory();
  }
  async function open(){empty();const stamp=generation;try{const loaded=await secureGet('quiz-bank');if(stamp!==generation||!api.key())return;if(loaded)bank=C.validate(loaded,api.totalPages());history=await secureGet('quiz-history')||{};if(stamp!==generation||!api.key())return;if(bank){begin();render();api.onBank?.(bank);}else setStatus('문제은행 JSON 파일을 한 번 등록하세요.');}catch(e){if(stamp===generation)setStatus('문제은행 로딩 중 오류: 다시 등록하세요.');}}
- $('quizImportForm').onsubmit=async e=>{e.preventDefault();if(busy||!api.key())return;const f=$('quizFile').files[0];if(!f||f.size>10_000_000){setStatus('교재·문제은행 JSON 또는 JSON.GZ 파일을 선택하세요.');return;}busy=true;try{const x=C.validate(JSON.parse(await bankFileText(f)),api.totalPages());if(bank){const map=new Map(x.questions.map(q=>[q.id,q]));for(const old of bank.questions){const newer=map.get(old.id);if(!newer||JSON.stringify(newer)!==JSON.stringify(old))throw Error('기존 문제와 오답 이력 보존을 위해 이전 문제 전체가 그대로 포함된 증보판을 등록하세요.');}}await secureSet('quiz-bank',x);bank=x;today=null;questions=[];begin();await secureSet('quiz-history',history);$('quizFile').value='';setStatus('문제은행 등록 완료. 오늘 시험, 이전 오답과 암기 기록을 유지합니다. 증보 문제는 다음 시험부터 반영됩니다.');render();api.onBank?.(bank);}catch(e){setStatus('등록 실패: '+e.message);}finally{busy=false;}};
+ $('quizImportForm').onsubmit=async e=>{e.preventDefault();if(busy||!api.key())return;const f=$('quizFile').files[0];if(!f||f.size>10_000_000){setStatus('교재·문제은행 JSON 또는 JSON.GZ 파일을 선택하세요.');return;}busy=true;try{const x=C.validate(JSON.parse(await bankFileText(f)),api.totalPages());if(bank){const map=new Map(x.questions.map(q=>[q.id,q]));for(const old of bank.questions){const newer=map.get(old.id);if(!newer||JSON.stringify(newer)!==JSON.stringify(old))throw Error('기존 문제와 오답 이력 보존을 위해 이전 문제 전체가 그대로 포함된 증보판을 등록하세요.');}}await secureSet('quiz-bank',x);bank=x;today=null;questions=[];begin();await secureSet('quiz-history',history);$('quizFile').value='';setStatus('문제은행 등록 완료. 오늘 시험, 이전 오답과 암기 기록을 유지합니다. 미응시 상태면 실전형 문제로 교체하며, 이미 응시한 시험은 다음날부터 반영합니다.');render();api.onBank?.(bank);}catch(e){setStatus('등록 실패: '+e.message);}finally{busy=false;}};
  $('quizBack').onclick=()=>{if(position>0){position--;render();}};
  $('quizNext').onclick=()=>{if(!today)return;let n=position+1;while(n<questions.length&&questions[n].id in today.answers)n++;if(n>=questions.length)n=questions.findIndex(q=>!(q.id in today.answers));if(n>=0)position=n;render();};
  $('quizReplace').onclick=()=>{$('quizImport').hidden=!$('quizImport').hidden;};

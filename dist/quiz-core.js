@@ -13,7 +13,10 @@
  function daily(bank,d=day()){
   const result=[];
   for(const [ch,n] of Object.entries(QUOTA)){
-   const by=new Map();for(const q of bank.questions.filter(q=>q.chapter===ch)){if(!by.has(q.concept))by.set(q.concept,[]);by.get(q.concept).push(q);}
+   const all=bank.questions.filter(q=>q.chapter===ch);
+   const hard=all.filter(q=>q.difficulty==='advanced');
+   const eligible=new Set(hard.map(q=>q.concept)).size>=n?hard:all;
+   const by=new Map();for(const q of eligible){if(!by.has(q.concept))by.set(q.concept,[]);by.get(q.concept).push(q);}
    const list=shuffle([...by.keys()].sort(),'concept-v1-'+ch);
    // Stable cyclic concept order; cycle through variants before revisiting a question.
    const start=d*n;
