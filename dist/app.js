@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=170,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=171,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -15,7 +15,7 @@ const line=()=>M.LINES.find(l=>l.id===lineId),latest=p=>M.latest(scopedRecords()
 function toast(message){const el=$('toast'),dialogs=[...document.querySelectorAll('dialog[open]')],host=dialogs.at(-1)||document.body;if(el.parentElement!==host)host.append(el);el.textContent=message;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,5000);}
 function req(r){return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 function transaction(stores,mode,action){
-  return new Promise((resolve,reject)=>{const tx=db.transaction(stores,mode);action(tx);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('저장이 취소되었습니다.'));});}
+  return new Promise((resolve,reject)=>{const tx=db.transaction(stores,mode);action(tx);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('저장에 실패했습니다.'));tx.onabort=()=>reject(tx.error||Error('저장이 취소되었습니다.'));});}
 async function reload(){
   records=(await req(db.transaction('records').objectStore('records').getAll())).map(M.migrate);
   const saved=await req(db.transaction('meta').objectStore('meta').get('circuitLayouts'));
@@ -393,7 +393,7 @@ function offerUpdate(manual=false){
   const url=new URL(location.href);
   // The CDN may briefly serve the previous HTML even after version.json changes.
   const retry=Number(url.searchParams.get('appVersion'))===availableVersion && url.searchParams.has('refresh');
-  const busy=$('importFile').files.length||fieldNotesDirty()||noteDrafts.size||pendingNotes.size||processing||saving||plateOcrBusy||
+  const busy=$('importFile').files.length||fieldNotesDirty()||noteDrafts.size||pendingNotes.size||processing||saving||plateOcrBusy||window.fullBackupBusy||
     $('lineVoltage').disabled||$('leftCircuit').disabled||document.querySelector('dialog[open]');
   if(!busy && !document.hidden && (manual || (current==='linesView'&&!retry))){
     url.searchParams.set('appVersion',availableVersion);
