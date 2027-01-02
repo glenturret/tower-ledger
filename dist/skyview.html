@@ -7,8 +7,7 @@
 <title>카카오 · Esri 위성지도</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="vendor/esri-leaflet-vector/maplibre-gl.css">
-<link rel="preconnect" href="https://basemapstyles-api.arcgis.com" crossorigin>
-<link rel="preconnect" href="https://ibasemaps-api.arcgis.com" crossorigin>
+<link rel="preconnect" href="https://dapi.kakao.com">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f8f6;color:#173c33;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
 form{max-width:480px;margin:auto;padding:20px}h1{font-size:22px;margin:0}p{font-size:14px;color:#49655d}output,input,button{display:block;width:100%;border:1px solid #bdcfc7;border-radius:10px;font:inherit;padding:11px;margin:7px 0 16px}
@@ -73,10 +72,22 @@ aside{justify-items:end}
 #locationStatus:empty{display:none}
 .my-location-dot{position:relative;display:block;width:16px;height:16px;border:2px solid white;border-radius:50%;background:#f04438;box-shadow:0 1px 5px #0008;box-sizing:border-box;pointer-events:none}
 .my-location-course{position:absolute;left:50%;top:-16px;transform:translateX(-50%);line-height:0;filter:drop-shadow(0 1px 2px #0009)}
-.tower-pin{position:relative;display:grid;place-items:center;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;touch-action:manipulation}
-.tower-pin::before{content:"";width:12px;height:12px;border:2px solid white;border-radius:50%;background:#08765c;box-shadow:0 1px 4px #123a35aa;box-sizing:border-box}
-.tower-pin-number{position:absolute;left:23px;top:50%;transform:translateY(-50%);padding:1px 3px;border-radius:4px;background:#163c33ea;color:white;font:700 10px/12px system-ui,sans-serif;white-space:nowrap}
-.tower-pin:active::before,.tower-pin:focus-visible::before{background:#ffd243}
+.tower-pin{position:relative;display:block;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;touch-action:manipulation;color:var(--line,#08765c)}
+/* The dot is the registered point; the tower stands on it so the photo underneath stays visible. */
+.tower-pin::before{content:"";position:absolute;left:11px;top:11px;width:12px;height:12px;border:2px solid white;border-radius:50%;background:var(--line,#08765c);box-shadow:0 0 3px #000a;box-sizing:border-box}
+.tower-pin-icon{position:absolute;left:2px;bottom:17px;filter:drop-shadow(0 1px 2px #000a)}
+.tower-pin-number{position:absolute;left:29px;bottom:20px;padding:2px 6px;border:2px solid var(--line,#08765c);border-radius:7px;background:white;color:#10231e;font:800 15px/17px system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 4px #0009}
+.tower-pin-number small{display:none;margin-left:5px;font:600 11px/1 system-ui,sans-serif}
+.tower-pin.selected .tower-pin-number{background:#ffe14a}
+.tower-pin.selected .tower-pin-number small{display:inline}
+.tower-pin.selected::before,.tower-pin:active::before,.tower-pin:focus-visible::before{background:#ffd243}
+[data-detail=middle] .tower-pin:not(.selected) .tower-pin-icon{transform:scale(.68);transform-origin:50% 100%}
+[data-detail=middle] .tower-pin:not(.selected) .tower-pin-number{left:25px;bottom:14px;padding:0 4px;border-width:1.5px;font-size:12px}
+[data-detail=middle] .tower-pin:not(.major):not(.selected) .tower-pin-number,
+[data-detail=far] .tower-pin:not(.selected) .tower-pin-number,
+[data-detail=far] .tower-pin:not(.selected) .tower-pin-icon{display:none}
+[data-detail=far] .tower-pin{pointer-events:none}
+#lineDisplayRows label span::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;border-radius:50%;background:var(--line)}
 #towerLineDisplay{margin-top:6px;background:#fff;border:1px solid #bad3ca;border-radius:9px}
 #towerLineDisplay summary{cursor:pointer;padding:9px 10px;color:#174b3e;font-weight:700;font-size:14px}
 #lineDisplayControls{display:flex;gap:6px;padding:0 8px 4px}
@@ -128,11 +139,11 @@ aside{justify-items:end}
 <form autocomplete="off">
 <h1>위성지도 선택</h1>
 <div id="providers" role="group" aria-label="지도 선택">
-  <button type="button" id="esriTab" aria-pressed="true">Esri 위성지도</button>
-  <button type="button" id="kakaoTab" aria-pressed="false">카카오 스카이뷰</button>
+  <button type="button" id="esriTab" aria-pressed="false">Esri 위성지도</button>
+  <button type="button" id="kakaoTab" aria-pressed="true">카카오 스카이뷰</button>
 </div>
 <p id="mapHelp"></p>
-<button id="go" type="submit">Esri 위성지도 열기</button>
+<button id="go" type="submit">카카오 스카이뷰 열기</button>
 <p id="msg" role="status"></p>
 <button id="returnMap" type="button" hidden>이전 지도로 돌아가기</button>
 </form>
@@ -224,9 +235,9 @@ aside{justify-items:end}
 </div>
 <script src="model.js?v=121"></script>
 <script src="sky-coord-backup.js"></script>
-<script src="sky-locations.js?v=151"></script>
-<script src="sky-trails.js?v=151"></script>
-<script src="sky-providers.js?v=174"></script>
+<script src="sky-locations.js?v=175"></script>
+<script src="sky-trails.js?v=175"></script>
+<script src="sky-providers.js?v=175"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({
@@ -379,5 +390,7 @@ function setupSearch(map,locations,ensureKakao){
   });
 }
 setupProviders(lines);
+// Kakao is the everyday map: open it straight away. The chooser stays for connection problems.
+document.getElementById('kakaoTab').click();
 </script>
 </body></html>

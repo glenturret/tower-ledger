@@ -301,3 +301,18 @@ html.sky-active,html.sky-active body{overflow:hidden;overscroll-behavior:none}
 .nightElevation .specialLampHigh .aviationHalo{opacity:.68}
 #specialLampFields .equipmentGrid label{display:block;margin:0;min-width:0}
 #specialLampFields .equipmentGrid select{width:100%;margin:6px 0;min-width:0;padding:8px;height:46px}
+
+/* One-tap map positions */
+#stampBox{margin:12px 0}
+#stampEntrance{width:100%;min-height:56px;border-radius:12px;font-size:18px;font-weight:700}
+#stampBox .caption{margin:6px 2px 0}
+#stampUndo{min-height:44px;padding:4px 8px;font-size:13px}
+#placeCard{display:grid;gap:10px;margin:8px 0 12px;padding:12px;border:1px solid #d6e4dc;border-radius:12px;background:white}
+.placeRow{display:grid;gap:6px}
+.placeRow>div:first-child{display:flex;gap:8px;align-items:center}
+.placeDone,.placeMissing{padding:1px 8px;border-radius:9px;font-size:13px;font-weight:700}
+.placeDone{background:#dff1e7;color:#12573f}
+.placeMissing{background:#ffe3c9;color:#8a3b00}
+.placeButtons{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+.placeButtons button,.placeOffer button{min-height:46px;margin:0;padding:6px 8px;border-radius:9px;font-size:15px}
+.placeOffer{display:grid;gap:6px;padding:10px;border-radius:10px;background:#fff3d6}

@@ -430,7 +430,15 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     line.value=id; line.onchange();
     number.value=String(n); void loadSelected(center);
   }
+  window.addEventListener('storage',event=>{
+    if(!event.key?.startsWith(entryPrefix))return;
+    const k=event.key.slice(entryPrefix.length);
+    entryMarkers.get(k)?.setMap(null);entryMarkers.delete(k);entries.delete(k);
+    loadEntries();
+    if(state==='idle'){draw();showCard();}
+  });
   return {
+    mark(id,n){selectTarget(id,n,false);beginEntry();},
     isBusy:()=>state!=='idle'||!!entryDraft,
     isBrowsing:()=>browse,
     select:selectTarget,

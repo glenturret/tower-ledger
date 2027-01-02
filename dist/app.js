@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION=174,$=id=>document.getElementById(id),M=LedgerModel;
+const APP_VERSION=175,$=id=>document.getElementById(id),M=LedgerModel;
 const skyEditor=window.parent!==window&&new URLSearchParams(location.search).get('skyEditor')==='1';
 let db,records=[],circuitLayouts={},lineId=M.LINES[0].id,tower=1,circuit=1,part='항공등',photos=[],photoPositions=[],photoAppliedAt=[],processing=0,saving=false,dirty=false,current='linesView',previous='linesView';
 const originalNames=new Map(M.LINES.map(item=>[item.id,item.name]));
@@ -117,7 +117,8 @@ function filterTowerGrid(){
   let matches=0;
   for(const cell of $('towerGrid').children){
     const done=cell.classList.contains('done');
-    cell.hidden=!cell.dataset.number.includes(query)||(filter==='done'&&!done)||(filter==='empty'&&done);
+    cell.hidden=!cell.dataset.number.includes(query)||(filter==='done'&&!done)||(filter==='empty'&&done)||
+      (filter==='no-tower'&&!!cell.dataset.tower)||(filter==='no-entrance'&&!!cell.dataset.entrance);
     if(!cell.hidden)matches++;
   }
   $('towerMatches').textContent=matches?'표시 '+matches+'기':'조건에 맞는 철탑이 없습니다.';
@@ -185,6 +186,7 @@ function render(){
     progress.setAttribute('aria-hidden','true');
     b.append(title,detail,progress,arrow);b.onclick=()=>{lineId=item.id;tower=item.start??1;circuit=1;$('search').value='';setTowerFilter('all');show('listView');};fragment.append(b);}
   $('lineCards').replaceChildren(fragment);
+  if(typeof QuickPlace!=='undefined')QuickPlace.render();
   return;
  }
  if(current==='listView'){
@@ -193,6 +195,7 @@ function render(){
   $('leftCircuit').value=circuitLayouts[lineId]||'';$('rightCircuit').textContent=oppositeCircuit($('leftCircuit').value);$('circuitLayoutSummary').textContent=layoutLabel();$('lineTitle').textContent=line().name;$('towerCount').textContent=line().count;$('recorded').textContent=recorded.size;
   for(let n=line().start??1;n<=(line().end??line().count);n++){const done=recorded.has(n),b=document.createElement('button');b.className='towercell'+(done?' done':'');b.dataset.number=n;const title=document.createElement('span');title.textContent=n+'호';const small=document.createElement('small');small.textContent=done?'● 기록 있음':'○ 기록 없음';b.append(title,small);b.onclick=()=>openTower(n);fragment.append(b);}
   $('towerGrid').replaceChildren(fragment);filterTowerGrid();
+  if(typeof QuickPlace!=='undefined')QuickPlace.render();
   return;
  }
  if(current==='towerView'){
@@ -202,6 +205,7 @@ function render(){
   const photoCount=scopedRecords().filter(record=>record.lineId===lineId&&record.tower===tower).reduce((total,record)=>total+record.photos.length,0);$('openPhotoFinder').textContent='사진 찾기'+(photoCount?' · '+photoCount+'장':'');
   renderParts();
   renderNumberPlatePhotos();
+  if(typeof QuickPlace!=='undefined')QuickPlace.render();
  }
 }
 function preview(){const s=towerSceneState();if(part==='항공구'){Object.assign(s,readBallInput());updateBallTotal();}if(part==='항공등'){if(s.specialAviationLayout)s.specialLampUnits=readSpecialLamps();else{s.lightIntensity=M.lampIntensity(readLamps());s.lampUnits=readLamps();}}if(part==='애자련'){updateStringOptions();Object.assign(s,{supportCount1:undefined,supportCount2:undefined},readInsulator(),readInsulatorDates(),supportCounts(),{insulatorDiscs:Number($('insulatorDiscs').value)||undefined});s.suspensionUnified=s.insulatorType==='현수';s.insulatorPhotos=insulatorPhotoCounts(s.suspensionUnified,photoPositions);}if(part==='애자련'||part==='피뢰기'){s.arresterRegistered=true;const input=readArrester();Object.assign(s,input,{protectionPreview:input});}if(part==='가공지선'){groundVisibility();const g=readGround();s.groundWires=M.validGround(g)?g:undefined;}if(part==='지형')s.terrain=readPartChecklist().join(' · ');if(part==='S.B 댐퍼'){Object.assign(s,Object.fromEntries([...M.DAMPER_KEYS,'damperCount'].map(k=>[k,undefined])),readDamperCounts());}if(part==='스페이서')s.spanSpacerCount=optionalCount('spacerCount');if(part==='철탑 기본정보'){updatePairedLineFields();Object.assign(s,readTower(),{conductorCount:M.scene(scopedRecords(),lineId,tower,Number($('lineConductorCount').value)).conductorCount});}editScene.update(s);$('editSummary').textContent=summary(s);}
@@ -1364,7 +1368,7 @@ function setupSkyTower(){
   bar.firstElementChild.textContent=selected.name+' '+tower+'호';
   $('back').textContent='← 위성지도';
   bar.prepend($('back'));
-  $('towerView').prepend(bar,$('towerBasics'),$('towerFieldTools'),$('equipmentHeading'),$('modelPanel'),$('listPanel'));
+  $('towerView').prepend(bar,$('towerBasics'),$('placeCard'),$('towerFieldTools'),$('equipmentHeading'),$('modelPanel'),$('listPanel'));
   $('linesBack').textContent='← '+tower+'호 철탑 3D';
   history.scrollRestoration='manual';
   history.replaceState({screen:'map'},'');

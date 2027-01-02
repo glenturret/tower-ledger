@@ -567,14 +567,12 @@ function setupProviders(lines) {
   const form=document.querySelector('form');
   const viewer=el('viewer'), go=el('go'), notice=el('mapNotice');
   const engines={}, ui=createSkyMap();
-  const defaultPoint={lat:36.3,lng:127.8};
-  const esriFallback={center:{lat:35.18,lng:128.11},level:5}; // Jinju overview, not a GPS fix.
+  const jinju={lat:35.18,lng:128.11}; // Overview when there is no GPS fix.
   function firstView(id){
-    if(id!=='esri')return {center:defaultPoint,level:12};
     try{
       const {point,accuracy}=locationPoint(window.frameElement?.peekLedgerPosition?.());
-      return {center:point,level:esriLocationLevel(accuracy)};
-    }catch{return esriFallback;}
+      return {center:point,level:id==='esri'?esriLocationLevel(accuracy):accuracy<=200?4:7};
+    }catch{return {center:jinju,level:id==='esri'?5:7};}
   }
   const containers={kakao:el('map'),esri:el('esriMap')};
   const names={kakao:'카카오 스카이뷰',esri:'Esri 위성지도'};
@@ -680,7 +678,27 @@ function setupProviders(lines) {
       locations.blockTowerOpen=()=>trails.isBusy();
       if(window.frameElement)window.frameElement.hasUnsavedTrail=trails.isBusy;
       setupSearch(ui,locations,ensureKakao);
+      // Far out, shrink the towers to dots and thin the numbers so neighbours stay readable.
+      const trailZoom=ui.onZoom;
+      ui.onZoom=()=>{
+        const level=ui.getLevel();
+        el('mapArea').setAttribute('data-detail',level<=4?'near':level<=6?'middle':'far');
+        trailZoom?.();
+      };
+      ui.onZoom();
       initialized=true;
+      const target=window.frameElement?.markTarget;
+      if(target){
+        const {kind,lineId,tower}=target;
+        locations.showLine(lineId);
+        if(kind==='entrance')trails.mark(lineId,tower);
+        else{
+          document.querySelector('#searchModes [aria-controls=register]').click();
+          locations.mark(lineId,tower);
+        }
+        const near=locations.near(lineId,tower);
+        if(near){cancelAutoMove();ui.setCenter(near);if(ui.getLevel()>4)ui.zoom(ui.getLevel()-4);}
+      }
       locateUser(true);
     }
     const next=id==='esri'?'kakao':'esri';
@@ -949,12 +967,11 @@ function setupProviders(lines) {
           if(provider==='kakao'){
             await ensureKakao();
           }else{
-            const early=warm;warm=null;
-            key=(await early?.key)||await configKey('esri',controller.signal);
+            key=await configKey('esri',controller.signal);
             const detailed=basicMode?Promise.resolve(false):canRotateNatively().catch(()=>false);
             let styleTimer;
             try{
-              const value=await Promise.race([Promise.resolve(early?.style).then(ready=>ready||readEsriStyle(key,controller.signal)),new Promise((_,reject)=>{
+              const value=await Promise.race([readEsriStyle(key,controller.signal),new Promise((_,reject)=>{
                 styleTimer=setTimeout(reject,9000);
               })]);
               const native=await detailed;
@@ -979,13 +996,5 @@ function setupProviders(lines) {
       buttons.forEach(button=>button.disabled=false);
     }
   };
-  // Fetch the map engine and style while the chooser is on screen, so opening does not wait for them.
-  let warm;
-  function prepare(){
-    const key=configKey('esri').catch(()=>'');
-    warm={key,style:key.then(value=>value&&readEsriStyle(value)).catch(()=>null)};
-    void canRotateNatively().catch(()=>false);
-  }
-  configure('esri');
-  prepare();
+  configure('kakao');
 }

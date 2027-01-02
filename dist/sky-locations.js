@@ -1,3 +1,10 @@
+// Golden-angle steps keep neighbouring lines in the list far apart in hue.
+function lineColor(index){
+  const hue=Math.round((18+index*137.508)%360);
+  return 'hsl('+hue+' 95% '+(hue>40&&hue<200?34:hue>215&&hue<285?52:44)+'%)';
+}
+const TOWER_ICON='<svg class="tower-pin-icon" viewBox="0 0 30 40" width="30" height="40" aria-hidden="true">'+
+  ['#fff','currentColor'].map((color,i)=>'<path d="M15 2L11 12 6 38M15 2L19 12 24 38M4 12H26M2 19H28M11 12L20 19M19 12L10 19M10 19L22 29M20 19L8 29M8 29H22" fill="none" stroke="'+color+'" stroke-width="'+(i?2.6:6.5)+'" stroke-linecap="round" stroke-linejoin="round"/>').join('')+'</svg>';
 function setupLocations(map, lines) {
   const el = id => document.getElementById(id);
   const line = el('regLine'), number = el('regNumber'), status = el('regStatus');
@@ -31,7 +38,9 @@ function setupLocations(map, lines) {
   const hooks={};
   function select(id,n) {
     pins.get(selectedKey)?.overlay?.setZIndex(2);
+    pins.get(selectedKey)?.node.classList.remove('selected');
     selectedKey = key(id,n);
+    pins.get(selectedKey)?.node.classList.add('selected');
     pins.get(selectedKey)?.overlay?.setZIndex(4);
     hooks.onSelect?.(id,n);
   }
@@ -72,6 +81,7 @@ function setupLocations(map, lines) {
     const row=document.createElement('label'),checkbox=document.createElement('input');
     const name=document.createElement('span'),badge=document.createElement('small');
     checkbox.type='checkbox';
+    row.style.setProperty('--line',lineColor(lines.indexOf(l)));
     checkbox.onchange=()=>setVisibility([l.id],checkbox.checked);
     name.textContent=l.name;
     row.append(checkbox,name,badge);
@@ -88,9 +98,17 @@ function setupLocations(map, lines) {
     pin.type = 'button';
     pin.className = 'tower-pin';
     const fullName = lines.find(l => l.id === id).name.replace(/^(\d+)\s*kv\s*/i,'$1kV ');
+    const index = lines.findIndex(l => l.id === id);
+    pin.style.setProperty('--line',lineColor(index));
+    pin.innerHTML = TOWER_ICON;
+    if (n % 5 === 0 || n === lines[index].first || n === lines[index].last) pin.classList.add('major');
+    if (k === selectedKey) pin.classList.add('selected');
     const label = document.createElement('span');
     label.className = 'tower-pin-number';
     label.textContent = String(n);
+    const owner = document.createElement('small');
+    owner.textContent = lines[index].name.replace(/^\d+\s*kv\s*/i,'');
+    label.append(owner);
     label.setAttribute('aria-hidden','true');
     pin.append(label);
     pin.title = fullName + ' ' + n + '호';
@@ -214,5 +232,31 @@ function setupLocations(map, lines) {
     pinAt(id,n,{lat,lng});
   },onFinish(){clearDraft();refreshControls();}});
   refreshControls();
-  return Object.assign(hooks,{point:(id,n) => pins.get(key(id,n))?.point, isVisible, showLine:id=>setVisibility([id],true), select, cancel:clearDraft});
+  // The ledger screen can save a position while this map is open in another frame.
+  window.addEventListener('storage',event=>{
+    if(!event.key?.startsWith(prefix))return;
+    try{
+      const [id,n]=JSON.parse(event.key.slice(prefix.length)), l=lines.find(item=>item.id===id);
+      if(!l||!Number.isInteger(n)||n<l.first||n>l.last)return;
+      const coords=JSON.parse(event.newValue);
+      if(!coords)removePin(event.key);
+      else if(Array.isArray(coords)&&coords.slice(0,2).every(Number.isFinite))pinAt(id,n,{lat:coords[0],lng:coords[1]});
+      refreshControls();
+    }catch{}
+  });
+  function mark(id,n){
+    line.value=id;line.onchange();
+    number.value=String(n);number.onchange();
+    pick.onclick();
+    status.textContent=line.selectedOptions[0].text+' '+n+'호 · 지도에서 철탑 위치를 눌러주세요.';
+  }
+  function near(id,n){
+    let best;
+    for(const pin of byLine.get(id)||[]){
+      const gap=Math.abs(JSON.parse(pin.key.slice(prefix.length))[1]-n);
+      if(!best||gap<best.gap)best={gap,point:pin.point};
+    }
+    return best?.point;
+  }
+  return Object.assign(hooks,{mark, near, point:(id,n) => pins.get(key(id,n))?.point, isVisible, showLine:id=>setVisibility([id],true), select, cancel:clearDraft});
 }
