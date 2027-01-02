@@ -7,7 +7,8 @@
 <title>카카오 · Esri 위성지도</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="vendor/esri-leaflet-vector/maplibre-gl.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.16.0/dist/maplibre-gl.css" integrity="sha384-mnM9NG1099tBMNxdDQNDKIxYcn/fmqQXFJvbT5l1MsrWvzfxBEffceBsw75/cW2R" crossorigin="anonymous">
+<link rel="preconnect" href="https://basemapstyles-api.arcgis.com" crossorigin>
+<link rel="preconnect" href="https://ibasemaps-api.arcgis.com" crossorigin>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f8f6;color:#173c33;font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
 form{max-width:480px;margin:auto;padding:20px}h1{font-size:22px;margin:0}p{font-size:14px;color:#49655d}output,input,button{display:block;width:100%;border:1px solid #bdcfc7;border-radius:10px;font:inherit;padding:11px;margin:7px 0 16px}
@@ -18,7 +19,11 @@ button:disabled{opacity:.65}#msg{color:#943c17}
 #viewer:not([hidden]){display:flex;flex-direction:column}
 #mapArea{position:relative;flex:1;min-height:0}
 #map,#esriMap{position:absolute;inset:0;isolation:isolate}
-#map{touch-action:none}
+#map{touch-action:none;overflow:hidden;background:#1b2a2c;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.kakao-stage{position:absolute;transform-origin:50% 50%}
+.kakao-upright{transform:var(--upright,none);transform-origin:50% 50%}
+#imageDate{position:absolute;top:64px;left:10px;z-index:10;max-width:62%;padding:4px 8px;border-radius:8px;background:#fffffff0;color:#153b33;font-size:13px;line-height:1.35;box-shadow:0 1px 7px #0003;pointer-events:none}
+#imageDate:empty{display:none}
 [hidden]{display:none!important}
 #providers{display:flex;gap:6px;margin:10px 0}
 #providers button{margin:0;font-size:15px;padding:6px 4px}
@@ -212,6 +217,7 @@ aside{justify-items:end}
 <div id="map" aria-label="카카오 스카이뷰"></div>
 <div id="esriMap" aria-label="Esri 위성지도" hidden></div>
 <button id="changeMap" type="button"></button>
+<div id="imageDate" role="status" aria-label="위성사진 촬영 시기"></div>
 <div id="mapNotice" role="status"></div>
 <aside aria-label="지도 이동"><button id="myLocation" type="button" aria-label="내 위치로 이동">◎ 내 위치</button><button id="plus" type="button" aria-label="확대">＋</button><button id="minus" type="button" aria-label="축소">−</button><button id="mapNorth" type="button" hidden title="북쪽 위로 돌리기"><span id="mapNorthArrow" aria-hidden="true">▲</span>북쪽</button><p id="locationStatus" role="status" aria-live="polite"></p></aside>
 </div>
@@ -220,7 +226,7 @@ aside{justify-items:end}
 <script src="sky-coord-backup.js"></script>
 <script src="sky-locations.js?v=151"></script>
 <script src="sky-trails.js?v=151"></script>
-<script src="sky-providers.js?v=151"></script>
+<script src="sky-providers.js?v=174"></script>
 <script>
 // Snapshot only the displayed names and managed number ranges, before loading the SDK.
 const lines=LedgerModel.sortedLines(parent.LedgerModel?.LINES??LedgerModel.LINES).map(({id,name,start,end,count})=>({

@@ -47,19 +47,229 @@ function createSkyMap() {
   };
 }
 
-function kakaoEngine(container, view, ui) {
+function kakaoEngine(container, view, ui, rotate=()=>{}) {
+  // The Kakao web SDK has no rotation. Its map lives on a stage that is turned with CSS,
+  // and every gesture is handled here because the SDK's own drag maths assumes north is up.
   const api = window.kakao.maps;
   const coord = p => new api.LatLng(p.lat,p.lng);
   const point = p => ({lat:p.getLat(),lng:p.getLng()});
-  const map = new api.Map(container,{
-    center:coord(view.center),level:view.level,mapTypeId:api.MapTypeId.SKYVIEW,
-    draggable:true,zoomable:true
+  const MIN=1, MAX=14, RAD=Math.PI/180;
+  const clampLevel=value=>Math.min(MAX,Math.max(MIN,Math.round(value)));
+  const stage=document.createElement('div');
+  stage.className='kakao-stage';
+  container.replaceChildren(stage);
+  let bearing=0, scale=1, size=[0,0];
+  const turned=()=>bearing!==0;
+  function place(){
+    const w=container.clientWidth,h=container.clientHeight,d=Math.ceil(Math.hypot(w,h));
+    const next=turned()?[d,d]:[w,h];
+    const changed=next[0]!==size[0]||next[1]!==size[1];
+    size=next;
+    stage.style.width=size[0]+'px';stage.style.height=size[1]+'px';
+    stage.style.left=(w-size[0])/2+'px';stage.style.top=(h-size[1])/2+'px';
+    return changed;
+  }
+  place();
+  const map = new api.Map(stage,{
+    center:coord(view.center),level:clampLevel(view.level),mapTypeId:api.MapTypeId.SKYVIEW,
+    draggable:false,zoomable:false,disableDoubleClick:true,disableDoubleClickZoom:true
   });
-  api.event.addListener(map,'click',event=>ui.onPick(point(event.latLng)));
+  // The SDK's projection rounds to whole pixels, which drifts during a gesture. Keep the exact
+  // centre on Kakao's plane instead: 2.5 units per metre, and one pixel is 2^(level-3) metres.
+  const plane=p=>{const c=coord(p).toCoords();return [c.getX(),c.getY()];};
+  const coords=([x,y])=>new api.Coords(x,y).toLatLng();
+  const unit=()=>2.5*2**(map.getLevel()-3);
+  let centre=plane(view.center);
+  const recentre=()=>map.setCenter(coords(centre));
+  const spin=([x,y],degrees)=>{
+    const c=Math.cos(degrees*RAD),s=Math.sin(degrees*RAD);
+    return [x*c-y*s,x*s+y*c];
+  };
+  function paint(){
+    stage.style.transform=turned()||scale!==1?'rotate('+(-bearing)+'deg) scale('+scale+')':'';
+    stage.style.setProperty('--upright',turned()||scale!==1?'rotate('+bearing+'deg) scale('+1/scale+')':'none');
+    // Keep Kakao's scale bar and logo upright in the corner of the screen.
+    const logo=stage.children[1];
+    if(logo){
+      if(turned()){
+        const [x,y]=spin([-container.clientWidth/2,container.clientHeight/2],bearing);
+        logo.style.transformOrigin='-6px 100%';
+        logo.style.transform='translate('+(x/scale+size[0]/2)+'px,'+(y/scale-size[1]/2)+'px) rotate('+bearing+'deg) scale('+1/scale+')';
+      }else logo.style.transform='';
+    }
+  }
+  function layout(){
+    if(place())map.relayout();
+    recentre();
+    paint();
+  }
+  function turn(value){
+    const before=turned();
+    bearing=((value+180)%360+360)%360-180;
+    if(before!==turned())layout();else paint();
+    rotate(bearing);
+  }
+  function shift([x,y]){
+    if(!x&&!y)return;
+    centre=[centre[0]+x*unit(),centre[1]-y*unit()];
+    recentre();
+  }
+  // Screen offset from the middle of the map -> unscaled stage offset.
+  const local=([x,y])=>spin([x/scale,y/scale],bearing);
+  const offset=event=>{
+    const box=container.getBoundingClientRect();
+    return [event.clientX-box.left-box.width/2,event.clientY-box.top-box.height/2];
+  };
+  const coordsAt=screen=>{
+    const [x,y]=local(screen);
+    return coords([centre[0]+x*unit(),centre[1]-y*unit()]);
+  };
+  function setLevel(value){
+    const next=clampLevel(value);
+    if(next===map.getLevel())return false;
+    map.setLevel(next);
+    recentre();
+    return true;
+  }
+  function zoomAt(screen,delta){
+    const a=local(screen),from=map.getLevel();
+    if(!setLevel(from-delta))return;
+    const k=2**(from-map.getLevel());
+    shift([a[0]*(k-1),a[1]*(k-1)]);
+  }
+  // Move the map so that what was under `from` is now under `to`.
+  function transform(from,to,ratio=1,degrees=0){
+    const a=local(from),previous=bearing;
+    scale*=ratio;
+    const level=map.getLevel();
+    // Only whole levels exist, so swap tiles once the picture is stretched far enough.
+    if(scale>1.45&&level>MIN){setLevel(level-1);scale/=2;a[0]*=2;a[1]*=2;}
+    else if(scale<.7&&level<MAX){setLevel(level+1);scale*=2;a[0]/=2;a[1]/=2;}
+    scale=Math.min(2,Math.max(.6,scale));
+    if(degrees)turn(previous-degrees);
+    const b=local(to);
+    shift([a[0]-b[0],a[1]-b[1]]);
+    paint();
+  }
+  const fingers=new Map();
+  let moved=false, started=0, origin, velocity=[0,0], lastMove=0, glide=0, twist=0, twisting=false, lastTap;
+  let frame=0, pending=null;
+  const stop=()=>{cancelAnimationFrame(glide);glide=0;};
+  const middle=list=>[(list[0][0]+list[1][0])/2,(list[0][1]+list[1][1])/2];
+  const heading=list=>Math.atan2(list[1][1]-list[0][1],list[1][0]-list[0][0])/RAD;
+  const reach=list=>Math.max(1,Math.hypot(list[1][0]-list[0][0],list[1][1]-list[0][1]));
+  function flush(){
+    cancelAnimationFrame(frame);frame=0;
+    if(!pending)return;
+    const from=pending,to=[...fingers.values()].slice(0,2).map(f=>f.at);
+    pending=null;
+    if(from.length!==to.length||!to.length)return;
+    if(to.length===1){transform(from[0],to[0]);return;}
+    const delta=((heading(to)-heading(from)+540)%360)-180;
+    twist+=delta;
+    // Ignore the small twist that comes with every pinch.
+    let degrees=0;
+    if(twisting)degrees=delta;
+    else if(Math.abs(twist)>9){twisting=true;}
+    transform(middle(from),middle(to),reach(to)/reach(from),degrees);
+  }
+  function remember(){if(!pending)pending=[...fingers.values()].slice(0,2).map(f=>f.at);}
+  const onPin=target=>target.closest?.('.tower-pin,.entrance-pin:not(.draft)');
+  const controller=new AbortController(), on=(type,fn,options={})=>container.addEventListener(type,fn,{signal:controller.signal,...options});
+  on('pointerdown',event=>{
+    if(event.pointerType==='mouse'&&event.button!==0&&event.button!==2)return;
+    stop();flush();
+    if(!fingers.size){moved=false;started=event.timeStamp;origin=offset(event);velocity=[0,0];twist=0;twisting=turned();}
+    else moved=true;
+    fingers.set(event.pointerId,{at:offset(event),turn:event.pointerType==='mouse'&&event.button===2});
+    if(fingers.size===2){twist=0;twisting=turned();for(const id of fingers.keys())hold(id);}
+  },{capture:true});
+  function hold(id){try{container.setPointerCapture(id);}catch{}}
+  on('pointermove',event=>{
+    const finger=fingers.get(event.pointerId);
+    if(!finger)return;
+    const at=offset(event);
+    if(!moved){
+      if(Math.hypot(at[0]-origin[0],at[1]-origin[1])<(event.pointerType==='mouse'?4:9))return;
+      moved=true;finger.at=at;lastMove=event.timeStamp;hold(event.pointerId);return;
+    }
+    if(finger.turn){turn(bearing-(at[0]-finger.at[0])*.5);finger.at=at;return;}
+    remember();
+    const elapsed=Math.max(1,event.timeStamp-lastMove);
+    velocity=velocity.map((v,i)=>v*.6+(at[i]-finger.at[i])/elapsed*.4);
+    lastMove=event.timeStamp;
+    finger.at=at;
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;flush();});
+  },{capture:true});
+  function finish(event){
+    const finger=fingers.get(event.pointerId);
+    if(!finger)return;
+    flush();
+    const count=fingers.size;
+    fingers.delete(event.pointerId);
+    if(count>=2){
+      velocity=[0,0];lastMove=event.timeStamp;
+      if(count===2)settle();
+      return;
+    }
+    if(event.type==='pointercancel')return;
+    if(moved){
+      if(!finger.turn&&event.timeStamp-lastMove<60&&Math.hypot(...velocity)>.15)coast();
+      if(finger.turn)settle();
+      return;
+    }
+    if(finger.turn||event.timeStamp-started>700||onPin(event.target))return;
+    const at=offset(event);
+    if(lastTap&&event.timeStamp-lastTap.time<320&&Math.hypot(at[0]-lastTap.at[0],at[1]-lastTap.at[1])<32){
+      lastTap=null;zoomAt(at,1);return;
+    }
+    lastTap={time:event.timeStamp,at};
+    ui.onPick(point(coordsAt(at)));
+  }
+  on('pointerup',finish,{capture:true});
+  on('pointercancel',finish,{capture:true});
+  on('contextmenu',event=>event.preventDefault());
+  let wheel=0;
+  on('wheel',event=>{
+    event.preventDefault();stop();
+    wheel+=event.deltaY*(event.deltaMode===1?30:1);
+    if(Math.abs(wheel)<80)return;
+    zoomAt(offset(event),wheel<0?1:-1);
+    wheel=0;
+  },{passive:false});
+  function settle(){
+    // Two fingers lifted: land on a whole level, and on north when it is close.
+    const level=map.getLevel();
+    if(scale>1.2&&level>MIN)setLevel(level-1);
+    else if(scale<.8&&level<MAX)setLevel(level+1);
+    scale=1;
+    if(turned()&&Math.abs(bearing)<7)turn(0);else paint();
+  }
+  function coast(){
+    // A flick may arrive as a few crowded events; never let it throw the map further than a screen or so.
+    const limit=Math.min(1,2.2/Math.hypot(...velocity));
+    velocity=velocity.map(v=>v*limit);
+    let last=performance.now();
+    const step=now=>{
+      const elapsed=Math.min(40,now-last);last=now;
+      shift(local([-velocity[0]*elapsed,-velocity[1]*elapsed]));
+      velocity=velocity.map(v=>v*.93**(elapsed/16));
+      glide=Math.hypot(...velocity)>.03?requestAnimationFrame(step):0;
+    };
+    glide=requestAnimationFrame(step);
+  }
+  function moveTo(center,level){
+    stop();
+    centre=plane(center);
+    if(level!==undefined)map.setLevel(clampLevel(level));
+    recentre();
+  }
   api.event.addListener(map,'zoom_changed',()=>ui.onZoom?.());
   return {
     level: () => map.getLevel(),
-    center: () => point(map.getCenter()),
+    center: () => point(coords(centre)),
+    bearing: () => bearing,
+    north: () => {stop();turn(0);},
     drawTrail(groups){
       const create=(path, color, weight) => new api.Polyline({map,path:path.map(coord),
         strokeWeight:weight,strokeColor:color,strokeOpacity:1,strokeStyle:'solid',
@@ -69,24 +279,26 @@ function kakaoEngine(container, view, ui) {
       return ()=>layers.forEach(layer=>layer.setMap(null));
     },
     fitTrail({south,north,west,east}){
+      stop();
+      if(turned())turn(0);
       map.setBounds(new api.LatLngBounds(coord({lat:south,lng:west}),coord({lat:north,lng:east})),30,90,30,28);
       if(map.getLevel()<2)map.setLevel(2);
+      centre=plane(point(map.getCenter()));
     },
-    centerOn: p => map.setCenter(coord(p)),
-    zoom: delta => map.setLevel(map.getLevel()-delta),
-    resize() {
-      const saved=map.getCenter();
-      map.relayout();
-      map.setCenter(saved);
-    },
+    centerOn: p => moveTo(p),
+    zoom: delta => {stop();setLevel(map.getLevel()-delta);},
+    resize: layout,
     show({center,level}) {
-      map.relayout();
-      map.setLevel(level);
-      map.setCenter(coord(center));
+      if(place())map.relayout();
+      moveTo(center,level);
+      paint();
     },
     attach({point,content,zIndex}) {
       const pin=content.classList.contains('tower-pin')||(content.classList.contains('entrance-pin')&&!content.classList.contains('draft'));
-      const overlay=new api.CustomOverlay({map,position:coord(point),content,
+      const shell=document.createElement('div');
+      shell.className='kakao-upright';
+      shell.append(content);
+      const overlay=new api.CustomOverlay({map,position:coord(point),content:shell,
         clickable:pin,xAnchor:.5,yAnchor:.5,zIndex});
       return {remove:()=>overlay.setMap(null),raise:z=>overlay.setZIndex(z)};
     }
@@ -173,6 +385,7 @@ function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
     if(!loaded)report('Esri 위성 영상을 불러오지 못했습니다. 다시 연결하거나 카카오 지도로 전환해 주세요.');
   },1000);});
   map.on('zoomend',()=>ui.onZoom?.());
+  map.on('moveend',()=>ui.onMove?.());
   map.on('click',event=>ui.onPick(event.latlng));
   if(enabled)map.on('rotate',()=>rotate(-map.getBearing()));
   const resize=()=>map.invalidateSize({animate:false});
@@ -187,6 +400,7 @@ function esriRasterEngine(container,view,ui,style,report,rotate,enabled){
     show({center,level}){resize();map.setView(center,19-level,{animate:false});},
     resize,
     ...(enabled?{bearing:()=>-map.getBearing(),north:()=>map.setBearing(0)}:{}),
+    bounds(){const b=map.getBounds();return [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];},
     destroy(){clearTimeout(failure);map.remove();},
     attach({point,content,zIndex}){
       const pin=content.classList.contains('tower-pin')||(content.classList.contains('entrance-pin')&&!content.classList.contains('draft'));
@@ -205,7 +419,9 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
   const map=new api.Map({
     container,style,center:lngLat(view.center),zoom:zoomFor(view.level),minZoom:3,maxZoom:18,
     minPitch:0,maxPitch:0,touchZoomRotate:true,touchPitch:false,dragRotate:true,pitchWithRotate:false,
-    attributionControl:false,renderWorldCopies:false,
+    attributionControl:false,renderWorldCopies:false,fadeDuration:0,
+    // A phone with a 3x screen would otherwise draw over twice the pixels for no visible gain.
+    pixelRatio:Math.min(2,window.devicePixelRatio||1),
     transformRequest(url){
       const target=new URL(url,location.href);
       if(target.protocol==='https:'&&/^(i?basemaps-api|basemapstyles-api)\.arcgis\.com$/.test(target.hostname)&&!target.searchParams.has('token')){
@@ -238,6 +454,28 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
   map.on('error',()=>{if(!ready)report('Esri 회전 지도를 불러오지 못했습니다. 기본 모드로 열 수 있어요.');});
   map.on('rotate',()=>rotate(map.getBearing()));
   map.on('zoomend',()=>ui.onZoom?.());
+  // MapLibre repositions every attached marker on every frame, so attach only the nearby ones.
+  const markers=new Set();
+  let cullTimer;
+  function nearby(entry,b=map.getBounds()){
+    const w=b.getWest(),e=b.getEast(),s=b.getSouth(),n=b.getNorth(),x=(e-w)*.3,y=(n-s)*.3;
+    return entry.lng>=w-x&&entry.lng<=e+x&&entry.lat>=s-y&&entry.lat<=n+y;
+  }
+  function refresh(entry,bounds){
+    const show=nearby(entry,bounds);
+    if(show===entry.shown)return;
+    entry.shown=show;
+    if(show)entry.marker.addTo(map);else entry.marker.remove();
+  }
+  function cull(){
+    clearTimeout(cullTimer);cullTimer=undefined;
+    if(disposed)return;
+    const bounds=map.getBounds();
+    for(const entry of markers)refresh(entry,bounds);
+  }
+  map.on('move',()=>{cullTimer??=setTimeout(cull,120);});
+  map.on('moveend',()=>{cull();ui.onMove?.();});
+  map.on('resize',cull);
   map.on('click',e=>{if(!e.originalEvent?.target?.closest?.('.sky-native-marker'))ui.onPick(e.lngLat.wrap());});
   return {
     level:()=>18-map.getZoom(),
@@ -261,7 +499,8 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
     show({center,level}){map.resize();map.jumpTo({center:lngLat(center),zoom:zoomFor(level)});},
     bearing:()=>map.getBearing(),
     north:()=>map.resetNorth({duration:220}),
-    destroy(){disposed=true;map.remove();},
+    bounds(){const b=map.getBounds();return [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];},
+    destroy(){disposed=true;clearTimeout(cullTimer);map.remove();},
     attach({point,content,zIndex}){
       const pin=content.classList.contains('tower-pin')||(content.classList.contains('entrance-pin')&&!content.classList.contains('draft'));
       const shell=document.createElement('div');
@@ -271,8 +510,11 @@ function esriRotatingEngine(container,view,ui,style,key,report,rotate){
       shell.append(content);
       if(pin)shell.addEventListener('click',e=>e.stopPropagation());
       const marker=new api.Marker({element:shell,anchor:'center',rotationAlignment:'viewport',pitchAlignment:'viewport'})
-        .setLngLat(lngLat(point)).addTo(map);
-      return {remove:()=>marker.remove(),raise:z=>{shell.style.zIndex=String(z);}};
+        .setLngLat(lngLat(point));
+      const entry={marker,lat:point.lat,lng:point.lng,shown:false};
+      markers.add(entry);
+      refresh(entry);
+      return {remove:()=>{markers.delete(entry);marker.remove();},raise:z=>{shell.style.zIndex=String(z);}};
     }
   };
 }
@@ -310,6 +552,14 @@ function esriLocationLevel(accuracy){
   if(accuracy<=100)return 2;
   if(accuracy<=200)return 3;
   return accuracy<=1000?5:7;
+}
+
+function imageDateText(results,today){
+  const raw=String((results||[]).map(r=>r.attributes?.['DATE (YYYYMMDD)']).find(v=>/^\d{8}$/.test(v))||'');
+  if(!raw)return '';
+  const year=Number(raw.slice(0,4)),month=Number(raw.slice(4,6));
+  const age=(today.getFullYear()-year)*12+today.getMonth()+1-month;
+  return '촬영 '+year+'.'+String(month).padStart(2,'0')+(age>=12?' · '+Math.floor(age/12)+'년 전 사진':'');
 }
 
 function setupProviders(lines) {
@@ -365,6 +615,29 @@ function setupProviders(lines) {
       }
     }
   }
+  // Esri imagery is a mosaic: neighbouring areas can be years apart, so say how old this spot is.
+  const imageDate=el('imageDate');
+  let dateTimer, dateRequest;
+  function showImageDate(){
+    clearTimeout(dateTimer);
+    dateRequest?.abort();
+    imageDate.textContent='';
+    const engine=engines.esri;
+    if(active!=='esri'||!engine?.bounds||engine.level()>7)return;
+    dateTimer=setTimeout(async()=>{
+      const request=dateRequest=new AbortController();
+      const box=engines.esri?.bounds?.(), center=engines.esri?.center();
+      if(!box)return;
+      try{
+        const query=new URLSearchParams({geometry:center.lng+','+center.lat,geometryType:'esriGeometryPoint',sr:'4326',
+          mapExtent:box.join(','),imageDisplay:'400,400,96',tolerance:'0',returnGeometry:'false',layers:'all:0',f:'json'});
+        const response=await fetch('https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/identify?'+query,{signal:request.signal});
+        const text=imageDateText((await response.json()).results,new Date());
+        if(!request.signal.aborted&&active==='esri')imageDate.textContent=text;
+      }catch{}
+    },700);
+  }
+  ui.onMove=showImageDate;
   function display(id,key,replace=false,style=null){
     const previous=engines[active];
     const view=previous?{center:previous.center(),level:previous.level()}:firstView(id);
@@ -382,12 +655,13 @@ function setupProviders(lines) {
       if(id==='esri'&&style){
         engines[id]=style.mode==='native'?esriRotatingEngine(containers[id],view,ui,style.value,key,report,rotate):
           esriRasterEngine(containers[id],view,ui,style.value,report,rotate,style.mode==='raster-rotate');
-      }else engines[id]=id==='esri'?esriEngine(containers[id],view,ui,key,report):kakaoEngine(containers[id],view,ui);
+      }else engines[id]=id==='esri'?esriEngine(containers[id],view,ui,key,report):kakaoEngine(containers[id],view,ui,value=>{if(active==='kakao')showBearing(value);});
     }else engines[id].show(view);
     active=id;
     north.hidden=!engines[id].north;
     showBearing(engines[id].bearing?.()??0);
     ui.use(engines[id]);
+    showImageDate();
     if(!initialized){
       const locations=setupLocations(ui,lines);
       trails=setupTrails(ui,lines,locations,()=>{
@@ -675,11 +949,12 @@ function setupProviders(lines) {
           if(provider==='kakao'){
             await ensureKakao();
           }else{
-            key=await configKey('esri',controller.signal);
+            const early=warm;warm=null;
+            key=(await early?.key)||await configKey('esri',controller.signal);
             const detailed=basicMode?Promise.resolve(false):canRotateNatively().catch(()=>false);
             let styleTimer;
             try{
-              const value=await Promise.race([readEsriStyle(key,controller.signal),new Promise((_,reject)=>{
+              const value=await Promise.race([Promise.resolve(early?.style).then(ready=>ready||readEsriStyle(key,controller.signal)),new Promise((_,reject)=>{
                 styleTimer=setTimeout(reject,9000);
               })]);
               const native=await detailed;
@@ -704,5 +979,13 @@ function setupProviders(lines) {
       buttons.forEach(button=>button.disabled=false);
     }
   };
+  // Fetch the map engine and style while the chooser is on screen, so opening does not wait for them.
+  let warm;
+  function prepare(){
+    const key=configKey('esri').catch(()=>'');
+    warm={key,style:key.then(value=>value&&readEsriStyle(value)).catch(()=>null)};
+    void canRotateNatively().catch(()=>false);
+  }
   configure('esri');
+  prepare();
 }
