@@ -185,6 +185,32 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
   };
 
   const limit=6000;
+  // A walk in progress is kept on the device, so a closed or crashed app does not lose it.
+  const draftKey='tower-ledger:trail-draft:v1', resume=el('trailResume');
+  let imported=false, wake;
+  function keepDraft(){
+    if(imported||points.length<2)return;
+    try{localStorage.setItem(draftKey,JSON.stringify({line:line.value,tower:Number(number.value),started,points}));}catch{}
+  }
+  function dropDraft(){if(!imported)try{localStorage.removeItem(draftKey);}catch{}}
+  function readDraft(){
+    try{
+      const d=JSON.parse(localStorage.getItem(draftKey)), l=lines.find(v=>v.id===d?.line);
+      if(l&&Number.isInteger(d.tower)&&d.tower>=l.first&&d.tower<=l.last&&Number.isFinite(d.started)&&Array.isArray(d.points)&&
+        d.points.length<=limit&&d.points.every(validEntry)&&skyTrailGraphic(d.points).distance)return d;
+    }catch{}
+    return null;
+  }
+  // Phones stop GPS when the screen locks, so hold the screen on while recording.
+  async function holdScreen(){
+    if(state!=='recording'||document.hidden||wake)return;
+    try{
+      const lock=await navigator.wakeLock.request('screen');
+      if(state!=='recording'){void lock.release();return;}
+      wake=lock;lock.addEventListener('release',()=>{if(wake===lock)wake=null;});
+    }catch{}
+  }
+  function freeScreen(){const lock=wake;wake=null;void lock?.release().catch(()=>{});}
   const meters=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
   const gaps=()=>points.filter(p=>p.gap).length;
   const size=()=>meters(distance)+(gaps()?' · 기록 끊김 '+gaps()+'곳':'');
@@ -306,6 +332,7 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
   document.addEventListener('ledger:line-visibility',()=>{if(state==='idle'){if(entryDraft&&!visible())clearEntryDraft();draw();showCard();}});
   function controls(){
     const idle=state==='idle';
+    document.body.classList.toggle('trail-recording',!idle);
     mode.disabled=!idle;entryMode.disabled=!idle;
     showCard();
     start.hidden=!idle;
@@ -317,6 +344,7 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     stop.hidden=state!=='recording';
     save.hidden=state!=='review';
     save.disabled=!distance;
+    resume.hidden=state!=='review'||imported||points.length>=limit;
     cancel.hidden=idle||state==='saving'||state==='importing';
     el('trailSummary').textContent=state==='recording'?'🔴 순시로 기록 중':(state==='review'||state==='saving')?'순시로 기록 · 저장 확인':'순시로 기록';
   }
@@ -342,6 +370,7 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     if(state!=='recording')return;
     clearInterval(timer);
     state='review';
+    freeScreen();keepDraft();
     draw();
     controls();
     note.textContent=distance?'미리보기 · '+size()+' · 확인 후 저장하세요.':'연결할 위치가 충분하지 않아요. 취소하고 다시 기록해 주세요.';
@@ -351,17 +380,26 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
   }
   start.onclick=()=>{
     if(!selected()||!number.value||state!=='idle'||loading||readFailed||entryDraft)return;
-    points=[]; distance=0; gap=false; lastGood=0; started=Date.now();
+    points=[]; distance=0; gap=false; lastGood=0; started=Date.now(); imported=false;
+    record('시작 위치를 잡는 중 · GPS가 잡히면 출발하세요.');
+  };
+  resume.onclick=()=>{
+    if(state!=='review'||imported||points.length>=limit)return;
+    gap=true; lastGood=Date.now();
+    record('이어서 기록합니다 · GPS를 다시 잡는 중이에요.');
+  };
+  function record(message){
     state='recording';
     box.open=true;
     draw();controls();
-    signal('시작 위치를 잡는 중 · GPS가 잡히면 출발하세요.');
+    void holdScreen();
+    signal(message);
     timer=setInterval(()=>{
       if(document.hidden||Date.now()-(lastGood||started)>25000)
         signal(points.length?'GPS 대기 중 · 화면을 켜 둬 주세요.':'첫 GPS 위치를 기다리고 있어요.');
     },5000);
     startGps();
-  };
+  }
   chooseGpx.onclick=()=>{
     if(state==='idle'&&number.value&&!loading&&!readFailed&&!entryDraft)gpxFile.click();
   };
@@ -378,9 +416,10 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     try{
       let xml;
       try{xml=await file.text();}catch{throw Error('파일을 읽지 못했어요. 아이폰 파일 앱에 저장한 뒤 다시 선택해 주세요.');}
-      const imported=parseLedgerTrailGPX(xml,limit);
-      points=imported.points;
-      started=imported.firstTime??Date.now();
+      const gpx=parseLedgerTrailGPX(xml,limit);
+      imported=true;
+      points=gpx.points;
+      started=gpx.firstTime??Date.now();
       state='review'; draw(); controls();
       if(map.getLevel()>5)map.zoom(map.getLevel()-5);
       map.setCenter(points[0]);
@@ -395,7 +434,8 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     if(state==='idle')return;
     if(points.length&&!window.confirm('저장하지 않은 이번 기록만 버릴까요?'))return;
     clearInterval(timer);
-    state='idle';points=[];
+    dropDraft();
+    state='idle';points=[];freeScreen();
     showSaved();
   };
   save.onclick=async ()=>{
@@ -409,6 +449,7 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
       note.textContent='기기에 저장하지 못했어요. 이번 기록은 화면에 남아 있으니 다시 저장해 보세요.';
       return;
     }
+    dropDraft();
     const summary=size();
     cached=points;state='idle';points=[];
     showSaved();
@@ -418,11 +459,12 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
   function interrupt(){
     if(state!=='recording')return;
     if(points.length)gap=true;
+    keepDraft();
     signal('기록 일시 중단 · 화면으로 돌아오면 이어서 기록해요.');
   }
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)interrupt();
-    else signal('GPS 신호를 다시 확인하는 중입니다.');
+    else{signal('GPS 신호를 다시 확인하는 중입니다.');void holdScreen();}
   });
   window.addEventListener('pagehide',interrupt);
   function selectTarget(id,n,center=browse){
@@ -437,7 +479,35 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     loadEntries();
     if(state==='idle'){draw();showCard();}
   });
+  async function open(id,n,view){
+    if(state!=='idle'||entryDraft||!lines.some(l=>l.id===id&&n>=l.first&&n<=l.last))return;
+    browse=view;
+    document.body.classList.toggle('trail-viewing',view);
+    line.value=id;line.onchange();
+    number.value=String(n);
+    await loadSelected(view);
+    if(!view&&state==='idle'&&!loading)start.onclick();
+  }
   return {
+    record:(id,n)=>open(id,n,false),
+    view:(id,n)=>open(id,n,true),
+    restore(){
+      const d=readDraft();
+      if(!d||state!=='idle'||entryDraft)return false;
+      locations.showLine(d.line);
+      line.value=d.line;line.onchange();
+      number.value=String(d.tower);
+      // Know the saved route first, so saving still asks before replacing it.
+      void loadSelected().then(()=>{
+        if(state!=='idle'||loading||line.value!==d.line||Number(number.value)!==d.tower)return;
+        if(readFailed)return;
+        points=d.points;started=d.started;imported=false;state='review';box.open=true;
+        draw();controls();
+        map.fitTrail(points);
+        note.textContent='저장하지 못한 기록이 남아 있어요 · '+size()+' · 저장하거나 이어서 기록하세요.';
+      });
+      return true;
+    },
     mark(id,n){selectTarget(id,n,false);beginEntry();},
     isBusy:()=>state!=='idle'||!!entryDraft,
     isBrowsing:()=>browse,
@@ -462,12 +532,13 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
       }
       lastGood=time;
       if(last&&!gap&&d<Math.max(4,accuracy*.35)){
-        signal('기록 중 · '+size());return;
+        signal('기록 중');return;
       }
       gap=false;
       points.push(next);
+      if(points.length%5===0)keepDraft();
       draw();
-      signal('기록 중 · '+size()+' · 화면을 켜 두세요.');
+      signal('기록 중 · 화면을 켜 두세요');
       if(points.length>=limit){
         stopRecording();
         note.textContent='기록 한도에 도달했어요. 미리보기에서 저장해 주세요. · '+size();

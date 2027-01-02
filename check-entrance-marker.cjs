@@ -15,7 +15,7 @@ function setup(){
  const map={trail(g){routes.push(g)},fitTrail(){},getLevel:()=>3,zoom(){},setCenter(p){centers.push(p)},overlay(point,content){const marker={point,content,setMap(){activeMarkers.delete(marker)}};activeMarkers.add(marker);return marker;}};
  const db={transaction(){const tx={objectStore(){return {get(){const req={result:route};queueMicrotask(()=>tx.oncomplete());return req;},put(){routeWrites++;throw Error('must not modify route')}}}};return tx;}};
  const indexedDB={open(){const request={result:db};queueMicrotask(()=>request.onsuccess());return request;}};
- const document={getElementById:el,createElement:node,addEventListener(k,v){events[k]=v},hidden:false};
+ const document={body:{classList:{toggle(){}}},getElementById:el,createElement:node,addEventListener(k,v){events[k]=v},hidden:false};
  const locations={isVisible:()=>visible,point:()=>undefined,cancel(){}};
  const window={addEventListener(){},confirm:()=>allow};
  const c=vm.createContext({document,window,localStorage:storage,indexedDB,Option:class{constructor(text,value){this.text=text;this.value=value}},map,locations,lines:[{id:'test-a',name:'가상 선로 A',first:1,last:2},{id:'test-b',name:'가상 선로 B',first:1,last:2}],startGps(){},readEntranceGps:()=>Promise.resolve(gps)});

@@ -107,6 +107,46 @@ const QuickPlace=(()=>{
     button.type='button';button.onclick=()=>void run(button);
     return button;
   }
+  // The walked route lives in the map's own database; read only its length here.
+  const routes=new Map();
+  function readRoute(id,n){
+    return new Promise((resolve,reject)=>{
+      const open=indexedDB.open('tower-ledger-inspection-trails-v1',1);
+      open.onupgradeneeded=()=>open.result.createObjectStore('routes');
+      open.onerror=()=>reject(open.error);
+      open.onsuccess=()=>{
+        const db=open.result, get=db.transaction('routes').objectStore('routes').get(JSON.stringify([id,n]));
+        get.onsuccess=()=>{db.close();resolve(get.result);};
+        get.onerror=()=>{db.close();reject(get.error);};
+      };
+    }).then(v=>{
+      const list=Array.isArray(v?.points)&&v.points.every(valid)?v.points:[];
+      return {distance:list.reduce((sum,p,i)=>i&&!p.gap?sum+meters(list[i-1],p):sum,0),at:Date.parse(v?.recordedAt)};
+    });
+  }
+  function checkRoute(){
+    const id=lineId,n=tower,k=JSON.stringify([id,n]);
+    readRoute(id,n).catch(()=>null).then(route=>{
+      const old=routes.get(k);
+      routes.set(k,route);
+      if(JSON.stringify(old)!==JSON.stringify(route)&&current==='towerView'&&lineId===id&&tower===n)renderTower(false);
+    });
+  }
+  function routeRow(){
+    const route=routes.get(JSON.stringify([lineId,tower])), done=route?.distance>0, box=make('div','','placeRow');
+    const head=make('div');
+    const far=done?(route.distance>=1000?(route.distance/1000).toFixed(1)+'km':Math.round(route.distance)+'m'):'';
+    head.append(make('strong','가는 길'),make('span',done?far+' 저장됨':route===null?'확인 못 함':'기록 없음',done?'placeDone':'placeMissing'));
+    box.append(head);
+    if(!skyEditor){
+      const buttons=make('div','','placeButtons'), id=lineId, n=tower;
+      const go=kind=>document.getElementById('skyOpen').openAt({kind,lineId:id,tower:n});
+      if(done)buttons.append(action('길 보기',()=>go('trail-view'),'primary'));
+      buttons.append(action(done?'다시 기록':'걸으며 길 기록',()=>go('trail-record')));
+      box.append(buttons,make('p','입구에서 누르고 철탑까지 걸어가세요. 기록하는 동안 이 화면을 켜 두세요.','caption'));
+    }
+    return box;
+  }
   function row(kind){
     const point=read(kind,lineId,tower), box=make('div','','placeRow');
     const state=make('span',point?'등록됨':'미등록',point?'placeDone':'placeMissing');
@@ -117,7 +157,7 @@ const QuickPlace=(()=>{
     box.append(head,buttons);
     return box;
   }
-  function renderTower(){
+  function renderTower(check=true){
     const card=document.getElementById('placeCard');
     if(busy)return;
     const parts=[row('tower')], at=read('tower',lineId,tower);
@@ -129,8 +169,9 @@ const QuickPlace=(()=>{
       for(const s of list.slice(0,3))offer.append(action(clock(s.at)+(at?' · 철탑에서 '+Math.round(meters(s,at))+'m':'')+(s.used?' · '+s.used+'에 사용':'')+' → '+tower+'호 입구로 저장',()=>useStamp(s),'primary'));
       parts.push(offer);
     }
-    parts.push(row('entrance'));
+    parts.push(row('entrance'),routeRow());
     card.replaceChildren(...parts);
+    if(check&&typeof indexedDB!=='undefined')checkRoute();
   }
   function renderHome(){
     const list=stamps(), last=list.at(-1);

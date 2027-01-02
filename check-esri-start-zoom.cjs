@@ -10,7 +10,7 @@ async function run(first, refreshed, touched=false) {
  const frame={peekLedgerPosition:()=>first==null?null:pos(first),readLedgerPosition:()=>Promise.resolve().then(()=>{if(touched)el('esriMap').pointerdown();if(first==null)throw fail; return pos(first);}),startLedgerWatch(fn){watch=fn;return ()=>{}}};
  const window={frameElement:frame,L:{esri:{Vector:{}}},addEventListener(){}};
  const document={getElementById:el,querySelector:()=>form,hidden:false,createElement:()=>({...mock(),getContext:()=>null}),addEventListener(){}};
- const c=vm.createContext({window,document,console,ResizeObserver:class{observe(){}},setTimeout:()=>1,clearTimeout(){},AbortController,fetch:async url=>({ok:true,json:async()=>url.includes('config')?{apiKey:'TEST_ONLY'}:{}}),setupLocations:()=>({}),setupSearch(){},setupTrails:()=>({isBusy(){},receive(){},signal(){}}),mockEngine:(_,view)=>{let cur=view; points.push(view);return {attach:()=>({remove(){},raise(){}}),drawTrail(){},show(v){cur=v;points.push(v);},level:()=>cur.level,center:()=>cur.center};}});
+ const c=vm.createContext({window,document,console,ResizeObserver:class{observe(){}},setTimeout:()=>1,clearTimeout(){},AbortController,fetch:async url=>({ok:true,json:async()=>url.includes('config')?{apiKey:'TEST_ONLY'}:{}}),setupLocations:()=>({}),setupSearch(){},setupTrails:()=>({restore(){},isBusy(){},receive(){},signal(){}}),mockEngine:(_,view)=>{let cur=view; points.push(view);return {attach:()=>({remove(){},raise(){}}),drawTrail(){},show(v){cur=v;points.push(v);},level:()=>cur.level,center:()=>cur.center};}});
  vm.runInContext(source+'\nesriEngine=mockEngine; setupProviders([]);',c);
  el('esriTab').onclick();await handlers.load;await new Promise(setImmediate);
  if(refreshed!=null)watch(pos(refreshed));

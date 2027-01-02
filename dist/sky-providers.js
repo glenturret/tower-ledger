@@ -688,7 +688,12 @@ function setupProviders(lines) {
       ui.onZoom();
       initialized=true;
       const target=window.frameElement?.markTarget;
-      if(target){
+      if((!target||target.kind.startsWith('trail'))&&trails.restore())cancelAutoMove();
+      else if(target?.kind.startsWith('trail')){
+        locations.showLine(target.lineId);
+        if(target.kind==='trail-view'){cancelAutoMove();void trails.view(target.lineId,target.tower);}
+        else void trails.record(target.lineId,target.tower);
+      }else if(target){
         const {kind,lineId,tower}=target;
         locations.showLine(lineId);
         if(kind==='entrance')trails.mark(lineId,tower);
