@@ -26,8 +26,9 @@
     return trailDb||(trailDb=new Promise((resolve,reject)=>{
       const open=indexedDB.open('tower-ledger-inspection-trails-v1',1);
       open.onupgradeneeded=()=>open.result.createObjectStore('routes');
-      open.onsuccess=()=>resolve(open.result);
-      open.onerror=()=>{trailDb=null;reject(open.error||Error('순시로 저장소를 열 수 없습니다.'));};
+      const timer=setTimeout(()=>{trailDb=null;reject(Error('순시로 저장소가 응답하지 않습니다. 다른 탭을 닫고 다시 시도해주세요.'));},10000);
+      open.onsuccess=()=>{clearTimeout(timer);resolve(open.result);};
+      open.onerror=()=>{clearTimeout(timer);trailDb=null;reject(open.error||Error('순시로 저장소를 열 수 없습니다.'));};
     }));
   }
   async function readTrails(){
@@ -50,8 +51,10 @@
     return {rows,bad};
   }
 
-  const clearanceDirty=()=>{const el=document.getElementById('clearanceInput');return !!el&&el.value!==(localStorage.getItem(CLEAR)||'');};
-  const dirtyNote=()=>fieldNotesDirty()||clearanceDirty();
+  // 아직 저장하지 않은 메모: 현장 참고 메모, 철탑·선로 특이사항
+  const dirtyNote=()=>fieldNotesDirty()||noteDrafts.size>0||pendingNotes.size>0;
+  // 복원 중에는 다른 백업 버튼도 잠근다.
+  const lock=on=>{window.fullBackupBusy=on;for(const id of ['fullExportBtn','fullImportFile','exportBtn','importFile']){const el=document.getElementById(id);if(el)el.disabled=on;}};
   // 기록은 한 건씩 검사한다. 한 건이 잘못돼도 나머지는 백업·복원된다.
   function splitRecords(ledger,list){
     M.validate({...ledger,records:[]});
@@ -65,7 +68,7 @@
 
   $('fullExportBtn').onclick=async()=>{
     const button=$('fullExportBtn');
-    if(dirtyNote()){status.textContent='저장하지 않은 메모가 있습니다. 메모를 저장한 뒤 다시 눌러주세요.';return;}
+    if(dirtyNote()){status.textContent='저장하지 않은 메모나 특이사항이 있습니다. 저장한 뒤 다시 눌러주세요.';return;}
     button.disabled=true;status.textContent='백업을 만드는 중입니다. 사진이 많으면 오래 걸립니다.';
     try{
       await reload();
@@ -104,6 +107,7 @@
     if(data?.format!==FORMAT||data.version!==1)throw Error('통합 백업 파일을 선택해주세요.');
     for(const key of ['pins','entrances','trails'])if(!Array.isArray(data[key]))fail();
     for(const row of [...data.pins,...data.entrances])if(!row||!place(row.lineId,row.tower)||!geo(row.lat,row.lng))fail();
+    data.trails=data.trails.filter(row=>!(row?.route?.version===1&&Array.isArray(row.route.points)&&!row.route.points.length));
     for(const row of data.trails)if(!row||!place(row.lineId,row.tower)||!route(row.route))fail();
     if(data.hiddenLines!==null&&!Array.isArray(data.hiddenLines))fail();
     for(const key of ['fieldNotes','clearanceNotes'])if(typeof data[key]!=='string'||data[key].length>100000)fail();
@@ -131,21 +135,24 @@
 
   $('fullImportFile').onchange=async event=>{
     const input=event.target,file=input.files[0];if(!file)return;
-    let stage='파일 확인';const done=[];
-    window.fullBackupBusy=true;input.disabled=true;
+    let stage='파일 확인',finished='';const done=[];
+    lock(true);
     status.textContent='파일을 읽는 중입니다. 큰 파일은 시간이 걸립니다. 화면을 닫지 마세요.';
     try{
       const data=JSON.parse(await file.text());
       const {good:incoming,bad}=check(data);
-      if(dirtyNote())throw Error('저장하지 않은 메모를 먼저 저장해주세요.');
+      const left=bad.length+(Array.isArray(data.unreadable)?data.unreadable.length:0);
+      const leftNote=left?' 형식이 맞지 않는 기록 '+left+'건은 복원하지 않습니다. 이 백업 파일을 지우지 마세요.':'';
+      if(dirtyNote())throw Error('저장하지 않은 메모나 특이사항을 먼저 저장해주세요.');
       await reload();
       const ids=new Set(records.map(r=>r.id)),add=incoming.filter(r=>!ids.has(r.id));
-      const newer=add.filter(r=>{if(r.tower===undefined)return false;const now=M.latest(records,r.lineId,r.tower,r.part);return now&&Date.parse(r.createdAt)>Date.parse(now.createdAt);}).length;
+      const merged=[...records,...add],changed=new Set(add.filter(r=>r.tower!==undefined&&M.latest(merged,r.lineId,r.tower,r.part)===r).map(r=>JSON.stringify([r.lineId,r.tower,r.part])));
+      const newer=changed.size;
       const trailCount=(await missingTrails(data.trails)).length;
       const message='새로 추가: 기록 '+add.length+' · 지도 위치 '+missingPins(data.pins).length+' · 입구 '+missingEntrances(data.entrances).length+' · 순시로 '+trailCount+' (기존 자료 유지)'
         +(incoming.length-add.length?'. 이미 있는 기록 '+(incoming.length-add.length)+'건은 사진 포함 지금 상태 그대로 둡니다':'')
-        +(newer?'. 주의: '+newer+'건은 지금 표시보다 최신이라 화면 표시가 바뀝니다':'')
-        +(bad.length?'. 형식이 맞지 않는 기록 '+bad.length+'건은 제외합니다':'')
+        +(newer?'. 주의: '+newer+'개 항목은 지금보다 최신 기록이 있어 화면 표시가 바뀝니다':'')
+        +(left?'. 형식이 맞지 않는 기록 '+left+'건은 제외합니다':'')
         +'. 메모를 고친 뒤 옛 파일을 불러오면 옛 메모가 덧붙을 수 있습니다. 다른 탭의 기별대장은 닫아주세요.';
       status.textContent='확인을 기다리는 중입니다.';
       if(!await confirmSave(message)){status.textContent='불러오기를 취소했습니다. 바뀐 자료는 없습니다.';return;}
@@ -163,16 +170,19 @@
       done.push('기록 '+added);
 
       stage='순시로';
-      const trails=await missingTrails(data.trails);
-      if(trails.length){
+      let trails=0;
+      if(data.trails.length){
         const db=await openTrails();
         await new Promise((resolve,reject)=>{
-          const tx=db.transaction('routes','readwrite');
-          trails.forEach(t=>tx.objectStore('routes').put(t.route,JSON.stringify([t.lineId,t.tower])));
+          const tx=db.transaction('routes','readwrite'),store=tx.objectStore('routes');
+          for(const t of data.trails){
+            const key=JSON.stringify([t.lineId,t.tower]),read=store.get(key);
+            read.onsuccess=()=>{if(!route(read.result)){store.put(t.route,key);trails++;}};
+          }
           tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('순시로 저장이 취소되었습니다.'));
         });
       }
-      done.push('순시로 '+trails.length);
+      done.push('순시로 '+trails);
 
       stage='지도 위치·메모';
       const pins=missingPins(data.pins),entrances=missingEntrances(data.entrances);
@@ -189,14 +199,22 @@
       }
       const undo=[];
       try{for(const [key,value] of writes){const old=localStorage.getItem(key);localStorage.setItem(key,value);undo.push([key,old]);}}
-      catch(error){for(const [key,old] of undo.reverse()){try{old===null?localStorage.removeItem(key):localStorage.setItem(key,old);}catch{}}throw error;}
+      catch(error){let stuck=0;for(const [key,old] of undo.reverse()){try{old===null?localStorage.removeItem(key):localStorage.setItem(key,old);}catch{stuck++;}}if(stuck)done.push('되돌리지 못한 지도 위치·메모 '+stuck);throw error;}
 
-      const result='불러왔습니다. 기록 '+added+' · 지도 위치 '+pins.length+' · 입구 '+entrances.length+' · 순시로 '+trails.length+'건 추가.'+(skipped.length?' '+skipped.join(', ')+'는 합치면 12,000자를 넘어 가져오지 않았습니다. 백업 파일을 보관하세요.':'');
+      const result='불러왔습니다. 기록 '+added+' · 지도 위치 '+pins.length+' · 입구 '+entrances.length+' · 순시로 '+trails+'건 추가.'+leftNote+(skipped.length?' '+skipped.join(', ')+'는 합치면 12,000자를 넘어 가져오지 않았습니다. 백업 파일을 보관하세요.':'');
       status.textContent=result;
-      // 열려 있던 화면이 옛 내용으로 덮어쓰지 않도록 앱을 다시 연다.
-      await ask('불러오기 완료',result+' 화면을 새로고침합니다.','확인');
+      finished=result;
+    }catch(error){status.textContent='불러오기 실패 ('+stage+' 단계) · '+(error?.message||'저장 공간이 부족할 수 있습니다.')+(done.length?' 일부는 저장됐습니다('+done.join(', ')+'). 공간을 확보한 뒤 같은 파일을 다시 불러오면 나머지를 추가합니다.':' 바뀐 자료는 없습니다.');
+      // 일부만 저장됐으면 화면 자료를 다시 읽어 옛 값으로 덮어쓰지 않게 한다.
+      if(done.length){try{await reload();}catch{status.textContent+=' 앱을 닫았다가 다시 열어주세요.';}}
+    }
+    finally{lock(false);input.value='';}
+    if(!finished)return;
+    // 열려 있던 화면이 옛 내용으로 덮어쓰지 않도록 앱을 다시 연다.
+    try{
+      if(!dirtyNote())await ask('불러오기 완료',finished+' 화면을 새로고침합니다.','확인');
+      if(dirtyNote()){status.textContent=finished+' 작성 중인 메모를 저장한 뒤 앱을 닫았다가 다시 열어주세요.';await reload();return;}
       location.reload();
-    }catch(error){status.textContent='불러오기 실패 ('+stage+' 단계) · '+(error?.message||'저장 공간이 부족할 수 있습니다.')+(done.length?' 일부는 저장됐습니다('+done.join(', ')+'). 공간을 확보한 뒤 같은 파일을 다시 불러오면 나머지를 추가합니다.':' 바뀐 자료는 없습니다.');}
-    finally{window.fullBackupBusy=false;input.disabled=false;input.value='';}
+    }catch{status.textContent=finished+' 앱을 닫았다가 다시 열어주세요.';}
   };
 })();
