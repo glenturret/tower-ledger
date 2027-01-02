@@ -143,7 +143,8 @@ const QuickPlace=(()=>{
       const go=kind=>document.getElementById('skyOpen').openAt({kind,lineId:id,tower:n});
       if(done)buttons.append(action('길 보기',()=>go('trail-view'),'primary'));
       buttons.append(action(done?'다시 기록':'걸으며 길 기록',()=>go('trail-record')));
-      box.append(buttons,make('p','입구에서 누르고 철탑까지 걸어가세요. 기록하는 동안 이 화면을 켜 두세요.','caption'));
+      buttons.append(action('다른 앱 기록(GPX) 가져오기',()=>go('trail-import')));
+      box.append(buttons,make('p','입구에서 누르고 걸어가세요. 기록 중 ‘주머니 모드’를 누르면 화면을 까맣게 한 채 넣고 걸을 수 있어요.','caption'));
     }
     return box;
   }

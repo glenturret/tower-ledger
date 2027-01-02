@@ -692,6 +692,7 @@ function setupProviders(lines) {
       else if(target?.kind.startsWith('trail')){
         locations.showLine(target.lineId);
         if(target.kind==='trail-view'){cancelAutoMove();void trails.view(target.lineId,target.tower);}
+        else if(target.kind==='trail-import')trails.importFor(target.lineId,target.tower);
         else void trails.record(target.lineId,target.tower);
       }else if(target){
         const {kind,lineId,tower}=target;

@@ -62,6 +62,8 @@ function parseLedgerTrailGPX(xml,limit){
       if(Number.isFinite(time)&&firstTime===undefined)firstTime=time;
       if(Number.isFinite(previousTime)&&Number.isFinite(time)&&(time<previousTime||time-previousTime>60000))
         broken=points.length>0;
+      // Logger apps write a point every second; steps under 4 m add nothing but length.
+      if(!broken&&points.length&&skyTrailMeters(points.at(-1),{lat,lng})<4){previousTime=time;continue;}
       points.push({lat,lng,gap:broken});
       if(points.length>limit)throw Error('기록이 너무 길어요. 6,000점 이하로 나눈 GPX를 선택해 주세요.');
       broken=false; previousTime=time;
@@ -210,6 +212,25 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
       wake=lock;lock.addEventListener('release',()=>{if(wake===lock)wake=null;});
     }catch{}
   }
+  // A web app gets no GPS once the phone is locked. Instead black out the page, which costs an
+  // OLED screen almost nothing, and ignore touches until the slider is dragged across.
+  const dark=el('pocket'), slide=el('pocketSlide');
+  // Cover the ledger's own title bar too, or a pocket touch could press its close button.
+  function setDark(on){
+    dark.hidden=!on;
+    const frame=window.frameElement;
+    if(frame)frame.style.cssText=on?'position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;z-index:9':'';
+  }
+  el('trailPocket').onclick=async()=>{
+    if(state!=='recording')return;
+    await holdScreen();
+    if(state!=='recording')return;
+    el('pocketWarning').textContent=wake?'전원 버튼은 누르지 마세요. 누르면 기록이 멈춰요.':
+      '⚠ 이 휴대폰은 화면을 계속 켜 둘 수 없어요. 먼저 아이폰 설정 → 디스플레이 및 밝기 → 자동 잠금을 ‘안 함’으로 바꿔 주세요.';
+    slide.value='0';setDark(true);
+  };
+  slide.oninput=()=>{if(Number(slide.value)>=95)setDark(false);};
+  slide.onchange=()=>{slide.value='0';};
   function freeScreen(){const lock=wake;wake=null;void lock?.release().catch(()=>{});}
   const meters=m=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
   const gaps=()=>points.filter(p=>p.gap).length;
@@ -342,6 +363,8 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     line.disabled=!idle||!!entryDraft;
     number.disabled=!idle||!line.value||!!entryDraft;
     stop.hidden=state!=='recording';
+    el('trailPocket').hidden=state!=='recording';
+    if(state!=='recording'&&!dark.hidden)setDark(false);
     save.hidden=state!=='review';
     save.disabled=!distance;
     resume.hidden=state!=='review'||imported||points.length>=limit;
@@ -376,7 +399,9 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     note.textContent=distance?'미리보기 · '+size()+' · 확인 후 저장하세요.':'연결할 위치가 충분하지 않아요. 취소하고 다시 기록해 주세요.';
   }
   function signal(message){
-    if(state==='recording')note.textContent=message+(points.length?' · '+size():'');
+    if(state!=='recording')return;
+    note.textContent=message+(points.length?' · '+size():'');
+    el('pocketStatus').textContent=note.textContent;
   }
   start.onclick=()=>{
     if(!selected()||!number.value||state!=='idle'||loading||readFailed||entryDraft)return;
@@ -488,8 +513,14 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
     await loadSelected(view);
     if(!view&&state==='idle'&&!loading)start.onclick();
   }
+  function importFor(id,n){
+    if(state!=='idle'||entryDraft||!lines.some(l=>l.id===id&&n>=l.first&&n<=l.last))return;
+    line.value=id;line.onchange();number.value=String(n);box.open=true;
+    void loadSelected().then(()=>{if(state==='idle'&&!readFailed)note.textContent='‘GPX 가져오기’를 눌러 다른 앱에서 기록한 파일을 고르세요.';});
+  }
   return {
     record:(id,n)=>open(id,n,false),
+    importFor,
     view:(id,n)=>open(id,n,true),
     restore(){
       const d=readDraft();
@@ -538,7 +569,7 @@ function setupTrails(map,lines,locations,startGps,readEntranceGps){
       points.push(next);
       if(points.length%5===0)keepDraft();
       draw();
-      signal('기록 중 · 화면을 켜 두세요');
+      signal('기록 중');
       if(points.length>=limit){
         stopRecording();
         note.textContent='기록 한도에 도달했어요. 미리보기에서 저장해 주세요. · '+size();
