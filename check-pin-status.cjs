@@ -15,7 +15,7 @@ const elements={mainScene:{querySelector:()=>layer},togglePins:{getAttribute:()=
 const ctx=vm.createContext({$:id=>elements[id],document:{createElement(){return {setAttribute(key,value){this[key]=value}}}},latest:name=>rows[name],hasFourConductors:()=>true,spacerRecord:()=>rows['스페이서'],equipmentName:name=>name});
 vm.runInContext(app.slice(app.indexOf('const pinRecordMetadata='),app.indexOf('function towerSceneState()'))+
 app.slice(app.indexOf('const pinParts ='),app.indexOf("$('togglePins').onclick"))+'renderPhotoPins()',ctx);
-for(const [name,status] of Object.entries({'가공지선':'info-only','피뢰기':'photo','항공장애등':'empty','항공구':'info-only','기초':'empty','스페이서':'info-only','철탑 전경':'empty'})){
+for(const [name,status] of Object.entries({'가공지선':'info-only','피뢰기':'photo','항공장애등':'empty','항공장애표시구':'info-only','기초':'empty','스페이서':'info-only','철탑 전경':'empty'})){
   const node=nodes.find(b=>b.textContent===name);
   assert.equal(node?.className,'pinButton '+status,name);
   assert.equal(typeof node.onclick,'function');

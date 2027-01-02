@@ -13,7 +13,7 @@ const svg=S.diagram(state);assert.equal((svg.match(/data-kind="insulator-disc"/g
 assert.equal((S.diagram({...state,spanSpacerCount:0}).match(/data-kind="span-spacer-symbol"/g)||[]).length,0);
 assert.equal((S.diagram({...state,spanSpacerCount:undefined}).match(/data-kind="span-spacer-symbol"/g)||[]).length,0);
 assert.equal((S.diagram({...state,spanSpacerCount:99}).match(/data-kind="span-spacer-symbol"/g)||[]).length,12);
-const x=build(state),parts=x.parts,discs=parts.filter(p=>p.disc&&p.color[0]==='#103f47');
+const x=build(state),parts=x.parts,discs=parts.filter(p=>p.disc&&p.color[0]==='#7d8f99');
 assert.equal(discs.length,216);
 assert.ok(build({...state,towerType:'D0'}).baseWidth>x.baseWidth);
 assert.ok(build({...state,spanSpacerCount:5}).parts.length>build({...state,spanSpacerCount:0}).parts.length);
